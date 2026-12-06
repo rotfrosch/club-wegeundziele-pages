@@ -841,7 +841,7 @@ select{
       <div class="field-card country-card">
         <label>🌍 Land</label>
         <div class="select-shell">
-          <select id="country" required><option value="" selected disabled>Bitte Reiseland auswählen</option><option value="HR">🇭🇷 Kroatien</option><option value="AT">🇦🇹 Österreich</option><option value="IT">🇮🇹 Italien</option><option value="FR">🇫🇷 Frankreich</option><option value="ES">🇪🇸 Spanien</option><option value="SI">🇸🇮 Slowenien</option><option value="DE">🇩🇪 Deutschland</option></select>
+          <select id="country" required><option value="" selected disabled>Bitte Reiseland auswählen</option><option value="HR">🇭🇷 Kroatien</option><option value="AT">🇦🇹 Österreich</option><option value="IT">🇮🇹 Italien</option><option value="FR">🇫🇷 Frankreich</option><option value="ES">🇪🇸 Spanien</option><option value="SI">🇸🇮 Slowenien</option><option value="DE">🇩🇪 Deutschland</option><option value="PT">🇵🇹 Portugal</option></select>
         </div>
       </div>
 
@@ -1006,7 +1006,8 @@ const countryCheckDates={
   FR:'27.10.2026',
   ES:'04.11.2026',
   SI:'04.11.2026',
-  DE:'04.11.2026'
+  DE:'04.11.2026',
+  PT:'06.12.2026'
 };
 
 const hrBase={
@@ -1222,6 +1223,13 @@ const deBase={
   mHeavyTrailer:{label:'Wohnmobil über 3,5 t + Anhänger',toll:'Keine Maut für reines Wohnmobil',tollNote:'kein entgeltlicher/geschäftsmäßiger Güterverkehr',speed:'50 · 60 · 60/80* · 80 km/h',box:'Keine Mautbox nötig',trailer:true}
 };
 
+const ptBase=Object.fromEntries(Object.entries(deBase).map(([v,d])=>[v,{
+  label:d.label,trailer:d.trailer,
+  toll:'Klasse prüfen',tollNote:'Höhe über der Vorderachse und Gesamtachsen',
+  speed:({car:'50 · 90 · 100 · 120',carTrailer:'50 · 70 · 80 · 100',m35:'50 · 90 · 100 · 120',m35Trailer:'50 · 70 · 80 · 100',m2:'50 · 80 · 90 · 100',m3:'50 · 80 · 90 · 100',m4:'50 · 80 · 90 · 100',mHeavyTrailer:'50 · 70 · 90 · 90'})[v]+' km/h'+(v==='m35Trailer'||v==='mHeavyTrailer'?'*':''),
+  box:'Mautbox optional'
+}]));
+
 function setSelectOptions(select, options){
   const current=select.value;
   select.innerHTML=options.map(o=>`<option value="${o.value}">${o.label}</option>`).join('');
@@ -1245,7 +1253,7 @@ function configureSubcontrols(){
   const germanyHeavySolo=(c==='DE' && ['m2','m3','m4'].includes(v));
 
   const needsSubcontrols=(isTrailer && c!=='ES' && c!=='SI' && c!=='DE') || sloveniaHeavyTrailer || italySolo4 || italyHeavySolo || italyNeedsLength ||
-    franceNeedsHeight || franceHeavySolo || franceTrailer || franceNeedsLength || germanyLightTrailer || germanyHeavySolo;
+    franceNeedsHeight || franceHeavySolo || franceTrailer || franceNeedsLength || germanyLightTrailer || germanyHeavySolo || (c==='PT' && !!v);
   subcontrols.classList.toggle('show',needsSubcontrols);
 
   [brakeField,motorhomeAxlesField,weightBandField,heightBandField,comboWeightField,trailerAxlesField,lengthField].forEach(
@@ -1253,6 +1261,30 @@ function configureSubcontrols(){
   );
 
   if(!v) return;
+
+  if(c==='PT'){
+    heightBandField.style.display='';
+    heightBandLabel.textContent='📐 Höhe über der Vorderachse';
+    setSelectOptions(heightBand,[
+      {value:'ptUnknown',label:'Nicht bekannt'},
+      {value:'ptLow',label:'unter 1,10 m'},
+      {value:'ptHigh',label:'ab 1,10 m'}
+    ]);
+    if(isTrailer){
+      trailerAxlesField.style.display='';
+      lengthField.style.display='';
+      lengthLabel.textContent='📏 Gesamtlänge des Gespanns';
+      setSelectOptions(trailerAxles,[{value:'1',label:'1 Achse'},{value:'2',label:'2 Achsen'},{value:'3',label:'3+ Achsen'}]);
+    }
+    if(['car','carTrailer','m35','m35Trailer','mHeavyTrailer'].includes(v)){
+      motorhomeAxlesField.style.display='';
+      motorhomeAxlesField.querySelector('label').textContent='🚐 Achsen Zugfahrzeug / Fahrzeug';
+      setSelectOptions(motorhomeAxles,[{value:'2',label:'2 Achsen'},{value:'3',label:'3 Achsen'},{value:'4',label:'4+ Achsen'}]);
+    }
+  }else{
+    motorhomeAxlesField.querySelector('label').textContent='🚐 Achsen Wohnmobil';
+    if(trailerAxles.querySelector('option[value="3"]')) setSelectOptions(trailerAxles,[{value:'1',label:'1 Achse'},{value:'2',label:'2 Achsen'}]);
+  }
 
   if(c==='HR'){
     if(v==='carTrailer'||v==='m35Trailer'){
@@ -1427,7 +1459,7 @@ function configureSubcontrols(){
 
 function current(){
   if(!country.value||!vehicle.value) return null;
-  const source=country.value==='AT'?atBase:country.value==='IT'?itBase:country.value==='FR'?frBase:country.value==='ES'?esBase:country.value==='SI'?siBase:country.value==='DE'?deBase:hrBase;
+  const source=country.value==='AT'?atBase:country.value==='IT'?itBase:country.value==='FR'?frBase:country.value==='ES'?esBase:country.value==='SI'?siBase:country.value==='DE'?deBase:country.value==='PT'?ptBase:hrBase;
   if(!source[vehicle.value]) return null;
   const d={...source[vehicle.value]};
 
@@ -1565,6 +1597,15 @@ function current(){
     }
   }
 
+  if(country.value==='PT'){
+    const v=vehicle.value;
+    const axles=({m2:2,m3:3,m4:4})[v]||Number(motorhomeAxles.value||2);
+    const total=axles+(d.trailer?Number(trailerAxles.value||1):0);
+    const upper=Math.min(4,total);
+    d.toll=heightBand.value==='ptLow'?'Klasse 1':heightBand.value==='ptHigh'?'Klasse '+upper:'Klasse 1 oder '+upper;
+    d.tollNote=heightBand.value==='ptUnknown'?'Höhe über Vorderachse auswählen':heightBand.value==='ptLow'?'unter 1,10 m · auch mit Anhänger':'ab 1,10 m · '+(total>=4?'4+':total)+' Gesamtachsen · Standardtarif';
+  }
+
   return d;
 }
 
@@ -1640,6 +1681,13 @@ function render(){
     boxNote.textContent='Für reine Wohnmobile keine Mautbox und keine Vignette';
     specialNote.textContent='Umweltzonen · Winterreifen · Rettungsgasse · Fahrstreifen · Parken · Pflichtausrüstung';
     abbrNote.textContent='BALM · BFStrMG · StVO · StVZO · zGM · OBU · 3PMSF';
+  }else if(country.value==='PT'){
+    const heavy=['m2','m3','m4','mHeavyTrailer'].includes(vehicle.value);
+    overtakeResult.textContent=heavy?'🔴 Zeichen C14b beachten':'🟢 Nicht automatisch betroffen';
+    overtakeNote.textContent=(heavy?'C14b gilt für schwere Kraftfahrzeuge.':'Allgemeine Verbote gelten trotzdem.')+(d.trailer&&lengthSel.value==='long'?' · >7 m: zwei rechte Spuren auf Autobahnen mit 3+ Spuren.':'');
+    boxNote.textContent='Via Verde / kompatible Mautbox optional · elektronische Zahlung vorher klären';
+    specialNote.textContent='ZER · ZAAC · Übernachten · Küstenschutz · Pflichtausrüstung';
+    abbrNote.textContent='IMT · IP · ZER · ZAAC · SCUT · ASA · EETS';
   }
 
   renderDetail();
@@ -1686,6 +1734,8 @@ function renderDetail(){
     renderDetailSI(d);
   }else if(country.value==='DE'){
     renderDetailDE(d);
+  }else if(country.value==='PT'){
+    renderDetailPT(d);
   }else{
     renderDetailHR(d);
   }
@@ -2425,6 +2475,46 @@ function renderDetailES(d){
       </div>`;
     detailGrid.innerHTML='';
   }
+}
+
+function renderDetailPT(d){
+  const mini=(title,body)=>'<div class="mini"><b>'+title+'</b>'+body+'</div>';
+  const link=(url,label)=>'<a href="'+url+'" target="_blank" rel="noopener">'+label+'</a>';
+  const sections={
+    toll:['💶 Maut Portugal im Detail',
+      '<p style="margin-top:0">Keine landesweite Vignette. Streckenabhängige Maut auf konventionellen und rein elektronischen Autobahnabschnitten.</p><p><b>Deine Auswahl: '+d.toll+'.</b> Maßgeblich ist die senkrechte Höhe über der ersten Achse, nicht die Gesamthöhe. Anhängerachsen und Tandemachsen zählen einzeln.</p><p>Sondertarife der Klasse 1 nur bei ausdrücklicher Berechtigung und elektronischer Zahlung (IMT-Fahrzeugliste); keine automatische Einstufung.</p><p>Seit 2025 entfallen Mautgebühren auf den gesetzlich bezeichneten Abschnitten der A4, A13/A13-1, A22, A23, A24, A25 und A28; die A25 wurde 2026 weiter befreit. Aktuelle Strecken und Tarife beim Betreiber prüfen.</p>',
+      mini('Klasse 1','Unter 1,10 m, auch mit Anhänger')+mini('Klasse 2 / 3 / 4','Ab 1,10 m: zwei / drei / vier oder mehr Achsen')+mini('Tarife',link('https://www.imt-ip.pt/rodoviario/infraestruturas-rodoviarias/rede-rodoviaria/taxas-de-portagem/','IMT – Mauttarife'))],
+    speed:['🚦 Tempo Portugal im Detail',
+      '<p style="margin-top:0">Für deine Auswahl: <b>'+d.speed+'</b>.</p><p>Innerorts · Landstraße · Schnellstraße (für Kraftfahrzeuge reservierte Straße) · Autobahn. Begegnungszonen 20 km/h; niedrigere Beschilderung beachten.</p><p>* Wohnmobilgespanne: Werte nach Art. 27 für entsprechende Personenfahrzeugklasse; Zulässigkeit der Kombination und rechtliche Fahrzeugzuordnung separat prüfen.</p>',
+      mini('Pkw / Wohnmobil bis 3,5 t','50 · 90 · 100 · 120 km/h')+mini('Wohnmobil über 3,5 t','50 · 80 · 90 · 100 km/h')+mini('Leichtes Gespann','50 · 70 · 80 · 100 km/h')+mini('Schweres Wohnmobilgespann*','50 · 70 · 90 · 90 km/h')],
+    overtake:['🚛 Überholverbot Portugal im Detail',
+      '<p style="margin-top:0"><b>C14b</b> gilt für alle schweren Kraftfahrzeuge, auch entsprechend eingestufte Wohnmobile über 3,5 t. Das allgemeine C14a und Zusatzzeichen beachten.</p><p>Art. 74: Gespanne über 7 m und schwere Güterfahrzeuge dürfen auf Autobahnen mit mindestens drei Fahrstreifen je Richtung nur die beiden rechten nutzen. Ein einzelnes Wohnmobil ist nicht allein wegen seiner Länge betroffen.</p>',
+      mini('C14b','Schwere Kraftfahrzeuge')+mini('Gespanne >7 m','Zwei rechte Spuren bei 3+ Fahrstreifen')],
+    box:['📡 Mautbox Portugal im Detail',
+      '<p style="margin-top:0">Eine Mautbox ist nicht allgemein vorgeschrieben. Konventionelle Mautstationen: freigegebene Bar-/Kartenspur. Elektronische Maut: vor Fahrt Zahlungsart und Kennzeichenregistrierung klären.</p><p>EasyToll und TollCard sowie Via Verde (je nach Produkt Kennzeichen oder Transponder) sind mögliche Systeme. ADAC/DKV Camper für geeignete schwere Wohnmobile; ADAC und Bip&Go für geeignete leichte Fahrzeuge. Vertragsbedingungen, Abmessungen, Mautklasse und Portugal-Freischaltung beim Anbieter prüfen.</p>',
+      mini('PortugalTolls',link('https://www.portugaltolls.com/','Offizielles Mautportal'))+mini('Via Verde',link('https://visitors.viaverde.pt/en/customer-support','Besucherinformationen'))+mini('Anbieter',link('https://www.adac.de/reise-freizeit/maut-vignette/portugal/','ADAC – Maut Portugal'))],
+    special:['⚠️ Besonderheiten Portugal',
+      '<ul style="margin:0;padding-left:20px"><li style="margin:9px 0"><b>Übernachten:</b> Art. 50-A: außerhalb geschützter Gebiete bei fehlender abweichender Gemeinderegelung höchstens 48 Stunden in derselben Gemeinde, sofern die Wohnmobilzulassung anerkannt ist. Natura 2000, Schutzgebiete und Küstenplanungszonen nur auf ausdrücklich zugelassenen Plätzen. Übernachten ist keine Erlaubnis zum Campen; Nachtzeit 22–07 Uhr.</li><li style="margin:9px 0"><b>Lissabon:</b> ZER, werktags 07–21 Uhr; Zone 1 grundsätzlich Euro 3, Zone 2 Euro 2. Fahrzeugklasse, örtliche Genehmigungen und Ausnahmen prüfen.</li><li style="margin:9px 0"><b>Porto:</b> ZAAC – örtliche Zufahrtsbeschränkungen, gegebenenfalls Genehmigung nötig; keine pauschale Euro-6-Freigabe.</li><li style="margin:9px 0"><b>Mitführpflichten:</b> Warnweste, Warndreieck und Ausrüstung entsprechend Zulassungsstaat mitführen; örtliche Verhaltenspflichten beachten. Überstehende Ladung nach örtlichen Vorschriften kennzeichnen.</li><li style="margin:9px 0"><b>Winter:</b> keine allgemeine Winterreifenpflicht; örtliche Anordnungen beachten. <b>Alkohol:</b> grundsätzlich 0,5 ‰, für Fahranfänger und bestimmte Fahrzeug-/Fahrergruppen 0,2 ‰; bei schweren Wohnmobilen Einstufung klären, vorsorglich 0,0 ‰.</li><li style="margin:9px 0"><b>Kreisverkehr:</b> rechte Spur grundsätzlich für die nächste Ausfahrt, gesetzliche Ausnahmen beachten. Notruf 112.</li></ul>',
+      mini('Lissabon',link('https://www.lisboa.pt/temas/mobilidade/modos-de-transportes/veiculo-privado','Stadtverwaltung'))+mini('Porto',link('https://mobilidade.cm-porto.pt/servicos/zonas-de-acesso-automovel-condicionado','ZAAC'))],
+    sources:['📚 Quellen & Recherche Portugal',
+      '<div style="display:grid;gap:12px">'+[
+      ['Mautklassen','https://www.brisaconcessao.pt/en/clients/tolls/classes-of-vehicles','Brisa'],
+      ['Sonderklassifizierung','https://www.imt-ip.pt/veiculos/classificacao-em-portagens/','IMT'],
+      ['Straßenverkehrsordnung – Art. 27, 50-A, 74, 81, 106, 110','https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2013-116041830','Diário da República'],
+      ['C14b','https://diariodarepublica.pt/dr/legislacao-consolidada/decreto-regulamentar/1998-169035729-182781667','Verkehrszeichenverordnung'],
+      ['Mautbefreiung','https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2024-875716621','Lei 37/2024'],
+      ['Straßennetz','https://servicos.infraestruturasdeportugal.pt/pt-pt/portagens-ips','IP'],
+      ['Mautzahlung','https://www.portugaltolls.com/','PortugalTolls'],
+      ['Gegenprüfung','https://www.adac.de/reise-freizeit/reiseplanung/reiseziele/portugal/fahrzeug/','ADAC'],
+      ['Umweltzone','https://www.lisboa.pt/temas/mobilidade/modos-de-transportes/veiculo-privado','Lissabon'],
+      ['Zufahrtszonen','https://mobilidade.cm-porto.pt/servicos/zonas-de-acesso-automovel-condicionado','Porto']
+      ].map(([t,u,l])=>'<div><b>'+t+':</b> '+link(u,l)+'</div>').join('')+'</div><p style="margin-top:16px"><b>Prüfstand:</b> 06.12.2026. Sonderzulassungen, Anbieterbedingungen und kommunale Regeln vor Fahrt prüfen.</p>',''],
+    abbr:['📖 Abkürzungen Portugal','<div class="detail-grid" style="margin-top:0">'+[
+      ['IMT','Institut für Mobilität und Verkehr'],['IP','Infraestruturas de Portugal'],['ANSR','Behörde für Verkehrssicherheit'],['ACP','Portugiesischer Automobilclub'],['ZER','Zona de Emissões Reduzidas'],['ZAAC','Zona de Acesso Automóvel Condicionado'],['SCUT','Frühere Autobahnen ohne direkte Nutzermaut'],['CE','Código da Estrada'],['DR','Diário da República'],['ASA','Wohnmobilservicestation'],['POOC','Küstenraumplanung'],['TAS','Blutalkoholkonzentration'],['EETS','Europäischer elektronischer Mautdienst'],['M1 / SA','EU-Personenfahrzeugklasse / Wohnmobil-Aufbaucode'],['zGG','Zulässiges Gesamtgewicht']
+      ].map(([a,b])=>mini(a,b)).join('')+'</div>','']
+  };
+  const entry=sections[activeTab];
+  if(entry){detailTitle.textContent=entry[0];detailText.innerHTML=entry[1];detailGrid.innerHTML=entry[2];}
 }
 
 function renderDetailHR(d){
