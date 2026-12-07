@@ -141,7 +141,10 @@ async function showPortal(session){
       '<div class="module-meta"><span class="status ' + m.status + '">' + (live ? 'Online' : 'In Vorbereitung') + '</span><span>' + version + '</span></div>' +
       '</article>';
 
-    return clickable ? '<a class="module-link" href=".' + m.path + '/">' + card + '</a>' : card;
+    const moduleHref = m.slug === "countrycheck"
+      ? "." + m.path + "/index.html?v=" + encodeURIComponent((settings?.online_version || "1.0") + "-20261207")
+      : "." + m.path + "/";
+    return clickable ? '<a class="module-link" href="' + moduleHref + '">' + card + '</a>' : card;
   }).join("");
 }
 
