@@ -11,7 +11,9 @@
   <section class="panel login">
     <div class="login-brand"><img class="login-logo" src="../assets/campions-club-logo.png" alt="Campions Club"></div>
     <h1>Neues Passwort festlegen</h1>
+    <p id="passwordIntro">Öffnen Sie die Passwortänderung zunächst persönlich. Automatische E-Mail-Prüfungen können den Link dadurch nicht vorzeitig verbrauchen.</p>
     <div id="passwordNotice" aria-live="polite"></div>
+    <button id="confirmRecovery" class="btn-primary" type="button">Passwortänderung öffnen</button>
     <form id="passwordForm" hidden>
       <label for="password">Neues Passwort</label>
       <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
@@ -26,14 +28,31 @@
 import { supabase } from "../assets/auth.js";
 const form = document.querySelector("#passwordForm");
 const notice = document.querySelector("#passwordNotice");
+const confirmButton = document.querySelector("#confirmRecovery");
 const show = (text, ok=false) => {
   notice.className = text ? "notice " + (ok ? "ok" : "") : "";
   notice.textContent = text;
 };
 
-const { data: { session } } = await supabase.auth.getSession();
-if (session) form.hidden = false;
-else show("Der Link ist ungültig oder abgelaufen. Bitte fordern Sie über die Anmeldung einen neuen Link an.");
+const tokenHash = new URLSearchParams(location.search).get("token_hash") || "";
+if (!/^[A-Za-z0-9_-]{20,256}$/.test(tokenHash)) {
+  confirmButton.hidden = true;
+  show("Der Link ist ungültig oder unvollständig. Bitte fordern Sie über die Anmeldung einen neuen Link an.");
+}
+confirmButton.addEventListener("click", async () => {
+  confirmButton.disabled = true;
+  show("Link wird geprüft …", true);
+  const { data, error } = await supabase.auth.verifyOtp({ token_hash:tokenHash, type:"recovery" });
+  if (error || !data.session) {
+    show("Der Link ist ungültig, abgelaufen oder wurde bereits verwendet. Bitte fordern Sie einen neuen Link an.");
+    return;
+  }
+  history.replaceState(null, "", location.pathname);
+  confirmButton.hidden = true;
+  document.querySelector("#passwordIntro").textContent = "Bitte legen Sie jetzt Ihr neues Passwort fest.";
+  show("Link bestätigt.", true);
+  form.hidden = false;
+});
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
