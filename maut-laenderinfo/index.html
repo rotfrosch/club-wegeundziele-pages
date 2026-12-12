@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 43592)
-Total output lines: 2754
-
 <!doctype html>
 <html lang="de">
 <head>
@@ -1563,7 +1560,669 @@ function current(){
         d.toll='Klasse 4';
         d.tollNote='Gespannhöhe ab 3,00 m';
         d.box='Télépéage-Klasse separat prüfen';
-      }…13592 tokens truncated…iv><span class="badge ok">🟢 bestätigt</span> <b>Winterausrüstung:</b> <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000042436965/" target="_blank" rel="noopener">Code de la route D314-8</a> · <a href="https://www.service-public.fr/particuliers/actualites/A14389" target="_blank" rel="noopener">Service-Public.fr</a></div>
+      }
+    }
+
+    if(['m2','m3','m4'].includes(v)){
+      d.speed=weightBand.value==='over12'
+        ? '50 · 80 · 80 · 90 km/h'
+        : '50 · 80 · 100 · 110 km/h';
+    }
+
+    if(['carTrailer','m35Trailer','mHeavyTrailer'].includes(v)){
+      if(comboWeight.value==='le35'){
+        d.speed='50 · 80/90 · 110 · 130 km/h';
+      }else if(comboWeight.value==='gt35le12'){
+        d.speed='50 · 80 · 90 · 90 km/h';
+      }else{
+        d.speed='50 · 60–80 · 80 · 90 km/h';
+      }
+    }
+  }
+
+  if(country.value==='SI' && vehicle.value==='mHeavyTrailer'){
+    const wa=Number(motorhomeAxles.value||2);
+    const ta=Number(trailerAxles.value||1);
+    const total=wa>=4?4:wa+ta;
+    d.toll=total<=2?'DarsGo · R2':total===3?'DarsGo · R3':'DarsGo · R4';
+    d.tollNote=`${wa>=4?'4+':wa} Achsen Wohnmobil + ${ta} Achse${ta===1?'':'n'} Anhänger`;
+    d.speed=brake.value==='siOther'?'50 · 70 · 70 · 70 km/h':'50 · 80 · 80 · 80 km/h';
+  }
+
+  if(country.value==='DE'){
+    if(vehicle.value==='carTrailer'||vehicle.value==='m35Trailer'){
+      d.speed=brake.value==='de100'?'50 · 80 · 100 · 100 km/h':'50 · 80 · 80 · 80 km/h';
+    }
+    if(['m2','m3','m4'].includes(vehicle.value)){
+      d.speed=weightBand.value==='deOver75'?'50 · 60 · 60/80* · 80 km/h':'50 · 80 · 100 · 100 km/h';
+    }
+  }
+
+  if(country.value==='PT'){
+    const v=vehicle.value;
+    const axles=({m2:2,m3:3,m4:4})[v]||Number(motorhomeAxles.value||2);
+    const total=axles+(d.trailer?Number(trailerAxles.value||1):0);
+    const upper=Math.min(4,total);
+    d.toll=heightBand.value==='ptLow'?'Klasse 1':heightBand.value==='ptHigh'?'Klasse '+upper:'Klasse 1 oder '+upper;
+    d.tollNote=heightBand.value==='ptUnknown'?'Höhe über Vorderachse auswählen':heightBand.value==='ptLow'?'unter 1,10 m · auch mit Anhänger':'ab 1,10 m · '+(total>=4?'4+':total)+' Gesamtachsen · Standardtarif';
+  }
+
+  return d;
+}
+
+function render(){
+  configureSubcontrols();
+  const d=current();
+  checkStamp.textContent=country.value && countryCheckDates[country.value]
+    ? `Stand: ${countryCheckDates[country.value]}`
+    : 'Stand: —';
+
+  if(!country.value||!d){
+    vehicleTitle.textContent='!! Bitte zuerst Reiseland und Fahrzeugart auswählen !!';
+    tollResult.textContent='—';
+    tollNote.textContent='Noch keine Auswahl';
+    speedResult.textContent='—';
+    overtakeResult.textContent='—';
+    overtakeNote.textContent='Noch keine Auswahl';
+    boxResult.textContent='—';
+    boxNote.textContent='Noch keine Auswahl';
+    specialNote.textContent='Land auswählen';
+    abbrNote.textContent='Land auswählen';
+    activeTab=null;
+    renderDetail();
+    return;
+  }
+
+  vehicleTitle.textContent=d.label;
+  tollResult.textContent=d.toll;
+  tollNote.textContent=d.tollNote;
+  speedResult.textContent=d.speed;
+  boxResult.textContent=d.box;
+
+  if(country.value==='HR'){
+    overtakeResult.textContent='🟢 Nicht automatisch betroffen';
+    overtakeNote.textContent='Spezialverbot richtet sich an Güterkraftfahrzeuge >3,5 t; allgemeine Verbote bleiben gültig.';
+    boxNote.textContent='HAC ENC ✅ · A2/AZM separat · Crolibertas ab 01.03.2027';
+    specialNote.textContent='Winter · Licht · Abstand · Fahrstreifen · Anhänger · Dubrovnik';
+    abbrNote.textContent='HAC · AZM · ENC · OBU · EETS · MLFF · DSRC · ALPR';
+  }else if(country.value==='AT'){
+    overtakeResult.textContent='🟢 Nicht automatisch betroffen';
+    overtakeNote.textContent='Wohnmobil M1 fällt nicht allein wegen >3,5 t unter das spezielle Lkw-Überholverbot.';
+    boxNote.textContent='bis 3,5 t: Vignette · über 3,5 t: GO-Box / EETS';
+    specialNote.textContent='Winter · Vignette · Rettungsgasse · Mitführpflichten · IG-L';
+    abbrNote.textContent='ASFINAG · GO · tzGm · hzG · EETS · OBU · IG-L · KFG';
+  }else if(country.value==='IT'){
+    overtakeResult.textContent='🟢 Nicht automatisch betroffen';
+    overtakeNote.textContent='Das spezielle >3,5-t-Zeichen gilt nicht für Fahrzeuge zur Personenbeförderung; Autocaravan sind ausgenommen.';
+    boxNote.textContent='Telepass/Mautbox optional · bei Free Flow besonders praktisch';
+    specialNote.textContent='Free Flow · ZTL · Winter · >7 m Spurregel · Tempo-Kennzeichnung';
+    abbrNote.textContent='ASPI · ACI · CdS · ZTL · OBU · EETS · MLFF';
+  }else if(country.value==='FR'){
+    overtakeResult.textContent='🟢 Nicht automatisch betroffen';
+    overtakeNote.textContent='B3a betrifft Fahrzeuge zur Güterbeförderung >3,5 t; normale Wohnmobile sind nicht automatisch betroffen.';
+    boxNote.textContent='Télépéage optional · Free Flow A79 / A13-A14 / A4 Boulay';
+    specialNote.textContent='Crit’Air/ZFE · Angles Morts >3,5 t · Winter · Free Flow · Spurregel';
+    abbrNote.textContent='ASFA · PTAC · PTRA · ZFE · EETS · OBU · MLFF · 3PMSF';
+  }else if(country.value==='ES'){
+    overtakeResult.textContent='🟢 Nicht automatisch betroffen';
+    overtakeNote.textContent='Kein pauschales Wohnmobil-Überholverbot; Verkehrszeichen und örtliche Anordnungen beachten.';
+    boxNote.textContent='Vía-T optional · ohne Box nur freigegebene Bar-/Kartenspur nutzen';
+    specialNote.textContent='ZBE · V16 · Winter · Parken · Rettungsgasse · Anhänger';
+    abbrNote.textContent='DGT · ZBE · MMA · Vía-T · V16 · OBU · EETS';
+  }else if(country.value==='SI'){
+    overtakeResult.textContent='🟢 Nicht automatisch betroffen';
+    overtakeNote.textContent='Spezielle Lkw-Verbote betreffen Güterfahrzeuge; Beschilderung und örtliche Anordnungen beachten.';
+    boxNote.textContent='bis 3,5 t: E-Vignette · über 3,5 t: DarsGo-Unit verpflichtend';
+    specialNote.textContent='Winterausrüstung · Lichtpflicht · Rettungsgasse · Karawankentunnel · Anhänger';
+    abbrNote.textContent='DARS · DarsGo · NDM · R2 · R3 · R4 · EURO/CO₂ · ZPrCP';
+  }else if(country.value==='DE'){
+    const heavy=['m2','m3','m4','mHeavyTrailer'].includes(vehicle.value);
+    overtakeResult.textContent=heavy?'🔴 Zeichen 277 beachten':'🟢 Nicht automatisch betroffen';
+    overtakeNote.textContent=heavy?'Wohnmobile über 3,5 t fallen grundsätzlich unter das Zeichen 277.':'Allgemeine Verbote und Zusatzzeichen gelten trotzdem.';
+    boxNote.textContent='Für reine Wohnmobile keine Mautbox und keine Vignette';
+    specialNote.textContent='Umweltzonen · Winterreifen · Rettungsgasse · Fahrstreifen · Parken · Pflichtausrüstung';
+    abbrNote.textContent='BALM · BFStrMG · StVO · StVZO · zGM · OBU · 3PMSF';
+  }else if(country.value==='PT'){
+    const heavy=['m2','m3','m4','mHeavyTrailer'].includes(vehicle.value);
+    overtakeResult.textContent=heavy?'🔴 Zeichen C14b beachten':'🟢 Nicht automatisch betroffen';
+    overtakeNote.textContent=(heavy?'C14b gilt für schwere Kraftfahrzeuge.':'Allgemeine Verbote gelten trotzdem.')+(d.trailer&&lengthSel.value==='long'?' · >7 m: zwei rechte Spuren auf Autobahnen mit 3+ Spuren.':'');
+    boxNote.textContent='Via Verde / kompatible Mautbox optional · elektronische Zahlung vorher klären';
+    specialNote.textContent='ZER · ZAAC · Übernachten · Küstenschutz · Pflichtausrüstung';
+    abbrNote.textContent='IMT · IP · ZER · ZAAC · SCUT · ASA · EETS';
+  }
+
+  renderDetail();
+}
+
+function renderDetail(){
+  const d=current();
+  document.querySelectorAll('.clickable-card').forEach(
+    b=>b.classList.toggle('active-card',b.dataset.tab===activeTab)
+  );
+
+  if(!country.value||!d){
+    activeTab=null;
+    detailTitle.textContent='ℹ️ So funktioniert der Ländercheck';
+    detailText.innerHTML=`
+      <div style="padding:6px 0">
+        <b>Wähle zuerst oben dein Reiseland und deine Fahrzeugart aus.</b><br><br>
+        Danach kannst du eines der sieben Themenfelder anklicken. Die ausführlichen Informationen werden anschließend genau hier angezeigt.
+      </div>`;
+    detailGrid.innerHTML='';
+    return;
+  }
+
+  if(!activeTab){
+    detailTitle.textContent='ℹ️ So funktioniert der Ländercheck';
+    detailText.innerHTML=`
+      <div style="padding:6px 0">
+        <b>Klicke oben auf eines der sieben Themenfelder.</b><br><br>
+        Die ausführlichen Informationen zu <b>Maut, Tempo, Überholverbot, Mautbox, Besonderheiten, Quellen & Recherche</b> oder <b>Abkürzungen</b> werden anschließend genau hier angezeigt.
+      </div>`;
+    detailGrid.innerHTML='';
+    return;
+  }
+
+  if(country.value==='AT'){
+    renderDetailAT(d);
+  }else if(country.value==='IT'){
+    renderDetailIT(d);
+  }else if(country.value==='FR'){
+    renderDetailFR(d);
+  }else if(country.value==='ES'){
+    renderDetailES(d);
+  }else if(country.value==='SI'){
+    renderDetailSI(d);
+  }else if(country.value==='DE'){
+    renderDetailDE(d);
+  }else if(country.value==='PT'){
+    renderDetailPT(d);
+  }else{
+    renderDetailHR(d);
+  }
+}
+
+function renderDetailAT(d){
+  const v=vehicle.value;
+  const isLight=v==='car'||v==='m35'||v==='carTrailer'||v==='m35Trailer';
+  const isHeavy=!isLight;
+
+  if(activeTab==='toll'){
+    detailTitle.textContent='💶 Maut Österreich im Detail';
+
+    if(isLight){
+      detailText.innerHTML=`
+        <p style="margin-top:0"><b>Bis einschließlich 3,5 t technisch zulässiger Gesamtmasse (tzGm)</b> gilt auf Österreichs Autobahnen und Schnellstraßen grundsätzlich die Vignettenpflicht.</p>
+        <p>Ein Anhänger benötigt <b>keine eigene Vignette</b>; entscheidend ist die tzGm des Zugfahrzeuges. Auf bestimmten Tunnel- und Alpenabschnitten wird statt der Vignette eine eigene <b>Streckenmaut</b> erhoben.</p>
+        <p><b>Wichtiger Sonderfall bis 31.01.2029:</b> Bestimmte Fahrzeuge mit <b>F.1 über 3,5 t</b> können trotzdem weiter Vignette/Streckenmaut nutzen, wenn sie <b>vor dem 01.12.2023 erstmals zugelassen</b> wurden, ihr höchstes zulässiges Gesamtgewicht <b>bereits vor dem 01.12.2023 auf höchstens 3,5 t festgelegt</b> war und dieses bei der Fahrt weiterhin höchstens 3,5 t beträgt. Diese Übergangsregel muss nachgewiesen werden.</p>
+        <p><b>Vignettenpreise 2026 für mehrspurige Kfz:</b> 1 Tag 9,60 € · 10 Tage 12,80 € · 2 Monate 32,00 € · Jahr 106,80 €.</p>
+      `;
+    }else{
+      detailText.innerHTML=`
+        <p style="margin-top:0"><b>Über 3,5 t tzGm</b> gilt grundsätzlich die fahrleistungsabhängige <b>GO-Maut</b>. Der Tarif hängt von Strecke, Achszahl des Wohnmobils, EURO-Emissionsklasse und CO₂-Emissionsklasse ab.</p>
+        <p><b>Ausnahme bis 31.01.2029:</b> Für bestimmte bereits vor dem 01.12.2023 zugelassene und schon damals auf höchstens 3,5 t hzG abgelastete Fahrzeuge gilt eine Übergangsregel. Sind alle ASFINAG-Voraussetzungen erfüllt und liegt das hzG bei der Fahrt weiterhin bei höchstens 3,5 t, bleibt das Fahrzeug trotz F.1 über 3,5 t bei Vignette/Streckenmaut.</p>
+        <p>Bei Wohnmobilen werden <b>mitgeführte Anhänger bei der Ermittlung der Achszahl nicht berücksichtigt</b>. Maßgeblich sind also nur die Achsen des Wohnmobils selbst.</p>
+        <p>Für Wohnmobile bestehen derzeit noch keine CO₂-Bezugswerte; sie werden deshalb grundsätzlich vorläufig der <b>CO₂-Emissionsklasse 1</b> zugeordnet. Emissionsfreie Wohnmobile fallen in Klasse 5.</p>
+      `;
+    }
+
+    detailGrid.innerHTML=isLight?`
+      <div class="mini">
+        <b>🚐 Bis 3,5 t tzGm</b>
+        Vignette; Anhänger ohne eigene Vignette.
+      </div>
+      <div class="mini">
+        <b>🛣 Streckenmaut bis 3,5 t</b>
+        A9 Bosruck/Gleinalm · A10 Tauern/Katschberg · A11 Karawanken · A13 Brenner · S16 Arlberg.
+      </div>
+      <div class="mini">
+        <b>⏳ Übergangsregel bis 31.01.2029</b>
+        Für bestimmte vor 01.12.2023 zugelassene und bereits damals abgelastete Fahrzeuge.
+      </div>
+    `:`
+      <div class="mini">
+        <b>🚍 Über 3,5 t tzGm</b>
+        GO-Maut · Kat. 2 / 3 / 4+ nach Achsen des Wohnmobils.
+      </div>
+      <div class="mini">
+        <b>🛣 Besondere GO-Tarife</b>
+        Auf A9, A10, A11, A13, S16 sowie Teilen der A12 gelten besondere GO-Maut-Tarife.
+      </div>
+      <div class="mini">
+        <b>⏳ Übergangsregel bis 31.01.2029</b>
+        Alt-Ablastungen können bei erfüllten Voraussetzungen weiterhin Vignette/Streckenmaut nutzen.
+      </div>
+    `;
+  }
+
+  else if(activeTab==='speed'){
+    detailTitle.textContent='🚦 Tempo Österreich im Detail';
+    let selectionText=`Für deine Auswahl gilt: <b>${d.speed}</b>.`;
+    if(v==='carTrailer'||v==='m35Trailer'){
+      const labels={
+        atLight:'leichter Anhänger bis 750 kg',
+        atCombo35:'schwerer Anhänger, Summe der höchsten zulässigen Gesamtgewichte bis 3,5 t',
+        atBE:'schwerer Anhänger / Gespann über 3,5 t'
+      };
+      selectionText+=` Gewählt ist: <b>${labels[brake.value]}</b>.`;
+    }
+
+    detailText.innerHTML=`
+      <p style="margin-top:0">${selectionText}</p>
+      <p>Reihenfolge: <b>Ortsgebiet · Freiland · Autostraße · Autobahn</b>. Niedrigere Beschilderung geht immer vor.</p>
+      <p><b>Wichtig bei Gespannen:</b> In Österreich entscheidet nicht einfach „gebremst oder ungebremst“. Maßgeblich sind insbesondere das Gewicht des Anhängers und die Summe der höchsten zulässigen Gesamtgewichte.</p>
+    `;
+    detailGrid.innerHTML=`
+      <div class="mini"><b>🚐 Solo bis 3,5 t</b>50 · 100 · 100 · 130 km/h</div>
+      <div class="mini"><b>🛞 Leichter Anhänger ≤ 750 kg</b>50 · 100 · 100 · 100 km/h</div>
+      <div class="mini"><b>⚖️ Schwerer Anhänger, Summe hzG ≤ 3,5 t</b>50 · 80 · 100 · 100 km/h</div>
+      <div class="mini"><b>🚗 Schwerer Anhänger / BE</b>50 · 70 · 80 · 80 km/h</div>
+      <div class="mini"><b>🚍 Kraftwagen über 3,5 t</b>50 · 70 · 80 · 80 km/h – auch mit Anhänger.</div>
+    `;
+  }
+
+  else if(activeTab==='overtake'){
+    detailTitle.textContent='🚛 Überholverbot Österreich im Detail';
+    detailText.innerHTML=`
+      <p style="margin-top:0">Das österreichische Zeichen <b>„Überholen für Lastkraftfahrzeuge verboten“</b> (§ 52 Z 4c StVO) gilt für <b>Lastkraftfahrzeuge über 3,5 t</b>.</p>
+      <p>Ein Wohnmobil ist nach österreichischem <b>Kraftfahrgesetz (KFG)</b> ein Fahrzeug der <b>Klasse M1 mit besonderer Zweckbestimmung</b>. Ein korrekt als Wohnmobil zugelassenes Fahrzeug fällt deshalb nicht allein wegen seines Gewichts automatisch unter dieses spezielle Lkw-Überholverbot.</p>
+      <p>Das allgemeine Zeichen <b>„Überholen verboten“</b> (§ 52 Z 4a StVO) gilt selbstverständlich auch für Wohnmobile. Zusatztafeln und örtliche Regelungen sind ebenfalls zu beachten.</p>
+    `;
+    detailGrid.innerHTML=`
+      <div class="mini"><b>🟢 Wohnmobil M1</b>Nicht automatisch vom speziellen Lkw-Überholverbot betroffen.</div>
+      <div class="mini"><b>⛔ Allgemeines Verbot</b>Gilt für alle betroffenen mehrspurigen Kraftfahrzeuge.</div>
+      <div class="mini"><b>📄 Entscheidend</b>Die tatsächliche Fahrzeugklasse in den Zulassungspapieren.</div>
+    `;
+  }
+
+  else if(activeTab==='box'){
+    detailTitle.textContent='📡 Mautbox Österreich im Detail';
+
+    if(isLight){
+      detailText.innerHTML=`
+        <p style="margin-top:0">Für Fahrzeuge bis einschließlich 3,5 t tzGm brauchst du in Österreich <b>keine GO-Box</b>, sondern eine Vignette. Auf den fünf Streckenmautbereichen wird ein eigenes Streckenmaut-Ticket verwendet.</p>
+        <p>Die digitale Vignette ist besonders praktisch. Beim Onlinekauf als Privatperson gilt für <b>2-Monats- und Jahresvignetten grundsätzlich die 18-Tage-Frist</b>; 1-Tages- und 10-Tages-Vignetten sind davon ausgenommen.</p>
+      `;
+    }else{
+      detailText.innerHTML=`
+        <p style="margin-top:0">Für Fahrzeuge über 3,5 t tzGm ist ein zugelassenes elektronisches Fahrzeuggerät vorgeschrieben. Die klassische Lösung ist die <b>ASFINAG GO-Box</b>; alternativ sind zugelassene <b>EETS-Geräte</b> möglich.</p>
+        <p>Die GO-Box kostet bei der Ausgabe aktuell <b>12 € Bearbeitungsentgelt</b>. Bezahlt werden kann im Pre-Pay- oder Post-Pay-Verfahren; mit <b>GO Direkt</b> erfolgt die Abrechnung direkt über ASFINAG.</p>
+        <p>Für private schwere Wohnmobile unterstützen aktuell unter anderem die <b>ADAC/DKV Camper Mautbox</b> und die <b>große maut1-Mautbox</b> Österreich.</p>
+      `;
+    }
+
+    detailGrid.innerHTML=`
+      <div class="mini"><b>≤ 3,5 t</b>Vignette / Digitale Vignette · keine GO-Box.</div>
+      <div class="mini"><b>> 3,5 t</b>GO-Box oder zugelassenes EETS-Fahrzeuggerät.</div>
+      <div class="mini"><b>💶 GO-Box</b>12 € Bearbeitungsentgelt; Pre-Pay oder Post-Pay.</div>
+    `;
+  }
+
+  else if(activeTab==='special'){
+    detailTitle.textContent='⚠️ Besonderheiten Österreich';
+    detailText.innerHTML=`
+      <ul style="margin:0;padding-left:20px">
+        <li style="margin:9px 0"><b>Winterausrüstung Wohnmobile:</b> Ein Wohnmobil ist nach österreichischem KFG grundsätzlich Klasse M1. Vom 1. November bis 15. April gilt deshalb bei winterlichen Fahrbahnverhältnissen die situative Winterausrüstungspflicht: Winterreifen an allen Rädern oder – bei durchgehender Schnee-/Eisdecke – Schneeketten auf mindestens zwei Antriebsrädern.</li>
+        <li style="margin:9px 0"><b>Keine pauschale Schneeketten-Mitführpflicht nur wegen >3,5 t:</b> Die gesetzliche Mitführpflicht 1.11.–15.4. nennt M2/M3/N2/N3 und davon abgeleitete Fahrzeuge; ein reguläres Wohnmobil M1 fällt nicht allein wegen seines Gewichts darunter.</li>
+        <li style="margin:9px 0"><b>Digitale Vignette:</b> Beim Fernabsatz an Privatpersonen werden 2-Monats- und Jahresvignetten grundsätzlich erst ab dem 18. Tag gültig. 1-Tages- und 10-Tages-Vignetten sind ausgenommen.</li>
+        <li style="margin:9px 0"><b>Vignettenfreie Abschnitte bis 3,5 t:</b> A1 Walserberg–Salzburg Nord, A12 Kufstein–Kufstein Süd und A14 Hörbranz–Hohenems; A26 bis zur vollständigen Anbindung. Diese Befreiung betrifft die Vignettenpflicht, nicht die GO-Maut schwerer Fahrzeuge.</li>
+        <li style="margin:9px 0"><b>Rettungsgasse:</b> Bereits beim Entstehen eines Staus auf Autobahnen und Autostraßen bilden – zwischen dem linken und dem unmittelbar danebenliegenden Fahrstreifen.</li>
+        <li style="margin:9px 0"><b>Mitführpflichten & Sicherheitsausrüstung:</b>
+          <ul style="margin-top:7px;padding-left:20px">
+            <li style="margin:6px 0"><b>🦺 Warnweste:</b> Pflicht für den Lenker eines mehrspurigen Kraftfahrzeugs; bei Panne/Unfall in den vorgeschriebenen Situationen vor dem Aussteigen anlegen. Für alle Mitreisenden eine eigene Weste mitzuführen ist empfehlenswert.</li>
+            <li style="margin:6px 0"><b>🔺 Warndreieck / Warneinrichtung:</b> Pflicht bei mehrspurigen Kraftfahrzeugen.</li>
+            <li style="margin:6px 0"><b>🩹 Verbandzeug:</b> Pflicht in jedem Kraftfahrzeug. Es muss zur Wundversorgung geeignet, widerstandsfähig, staubdicht verpackt und gegen Verschmutzung geschützt sein.</li>
+            <li style="margin:6px 0"><b>🧯 Feuerlöscher:</b> Für normale private Pkw und Wohnmobile keine allgemeine Mitführpflicht; empfohlen.</li>
+            <li style="margin:6px 0"><b>🚨 Separate Warn-/Pannenleuchte:</b> Für normale private Pkw und M1-Wohnmobile keine allgemeine Mitführpflicht.</li>
+            <li style="margin:6px 0"><b>💡 Ersatzlampen:</b> Keine allgemeine Mitführpflicht für normale private Pkw/Wohnmobile; als Pannenvorsorge empfehlenswert, soweit Leuchtmittel selbst wechselbar sind.</li>
+            <li style="margin:6px 0"><b>🛞 Ersatzrad / Pannenset:</b> Keine allgemeine Mitführpflicht für normale private Pkw/Wohnmobile; geeignete Pannenvorsorge empfohlen.</li>
+            <li style="margin:6px 0"><b>🧱 Unterlegkeil:</b> Bei einem <b>anderen als leichten Anhänger</b> ist mindestens ein Unterlegkeil mitzuführen. Ein reguläres Wohnmobil der Klasse M1 ist dagegen von der österreichischen >3,5-t-Unterlegkeilpflicht ausdrücklich ausgenommen.</li>
+            <li style="margin:6px 0"><b>🍷 Alkoholtester:</b> Keine allgemeine Mitführpflicht.</li>
+            <li style="margin:6px 0"><b>🌍 Ausländisch zugelassene Fahrzeuge:</b> Bei rein technischen Fahrzeugausrüstungen gilt im internationalen Verkehr grundsätzlich das Wiener Übereinkommen über den Straßenverkehr: Ein ausländisch zugelassenes Fahrzeug muss die technischen Anforderungen seines Zulassungsstaats erfüllen. Kroatische Benutzungs- und Verhaltensregeln vor Ort bleiben davon unberührt. Deshalb sind z. B. kroatische Zusatzanforderungen an Ersatzlampen oder Ersatzrad nicht automatisch als zusätzliche Touristenpflicht für jedes ausländische Fahrzeug zu verstehen.</li>
+          </ul>
+        </li>
+        <li style="margin:9px 0"><b>IG-L:</b> Auf gekennzeichneten Autobahn-/Schnellstraßenabschnitten können zusätzliche Luftreinhalte-Tempolimits gelten.</li>
+      </ul>
+    `;
+    detailGrid.innerHTML=`
+      <div class="mini"><b>❄️ Winter</b>M1-Wohnmobil: situative Pflicht 01.11.–15.04.</div>
+      <div class="mini"><b>🧰 Sicherheitsausrüstung</b>Pflicht: Warnweste · Warndreieck/Warneinrichtung · Verbandzeug. Bei schwerem Anhänger Unterlegkeil beachten.</div>
+      <div class="mini"><b>🚑 Rettungsgasse</b>Schon bilden, wenn sich der Stau aufzubauen beginnt.</div>
+    `;
+  }
+
+  else if(activeTab==='sources'){
+    detailTitle.textContent='📚 Quellen & Recherche – Österreich';
+    detailText.innerHTML=`
+      <div style="display:grid;gap:12px">
+        <div><span class="badge ok">🟢 bestätigt</span> <b>ASFINAG – Vignette, 3,5-t-Grenze & Übergangsregel bis 31.01.2029:</b> <a href="https://help.asfinag.at/vignette-und-streckenmaut/vignette/" target="_blank" rel="noopener">ASFINAG Help-Center</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>ASFINAG – GO-Maut / schwere Wohnmobile:</b> <a href="https://www.go-maut.at/unser-go-mautsystem/in-3-schritten-zur-go-maut/go-maut-fuer-schwere-wohnmobile/" target="_blank" rel="noopener">GO-Maut für schwere Wohnmobile</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>ASFINAG – Mautordnung Version 87:</b> <a href="https://media.asfinag.at/media/citlddtb/00_mo_v87.pdf" target="_blank" rel="noopener">gültig ab 01.01.2026</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Tempo:</b> <a href="https://www.oesterreich.gv.at/de/themen/mobilitaet/kfz/10/Seite.063300" target="_blank" rel="noopener">oesterreich.gv.at – Höchstgeschwindigkeiten</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Überholverbote:</b> <a href="https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10011336&Paragraf=52" target="_blank" rel="noopener">RIS – StVO § 52</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Definition Wohnmobil M1:</b> <a href="https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10011384&Paragraf=2" target="_blank" rel="noopener">RIS – KFG § 2 Z 28a</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Winter / Schneeketten:</b> <a href="https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10011384&Paragraf=102" target="_blank" rel="noopener">RIS – KFG § 102</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Rettungsgasse:</b> <a href="https://www.oesterreich.gv.at/de/themen/mobilitaet/kfz/10/Seite.063130/Seite.065000" target="_blank" rel="noopener">oesterreich.gv.at</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Warnweste / Warndreieck:</b> <a href="https://www.oesterreich.gv.at/de/themen/mobilitaet/kfz/10/3/Seite.063110" target="_blank" rel="noopener">oesterreich.gv.at – Warnausstattung</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Verbandzeug:</b> <a href="https://www.oesterreich.gv.at/de/themen/mobilitaet/kfz/10/3/Seite.063120" target="_blank" rel="noopener">oesterreich.gv.at – Verbandzeug</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Unterlegkeil / M1-Ausnahme:</b> <a href="https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10011384&Paragraf=102" target="_blank" rel="noopener">RIS – KFG § 102 Abs. 10</a></div>
+      </div>
+      <p style="margin-top:16px"><b>Prüfstand:</b> 26.10.2026. Primärquellen und österreichische Rechtsquellen wurden bevorzugt. Sicherheitsausrüstung am 27.10.2026 ergänzt und gegengeprüft.</p>
+    `;
+    detailGrid.innerHTML='';
+  }
+
+  else if(activeTab==='abbr'){
+    detailTitle.textContent='📖 Abkürzungen Österreich';
+    detailText.innerHTML=`
+      <div class="detail-grid" style="margin-top:0">
+        <div class="mini"><b>ASFINAG</b>Autobahnen- und Schnellstraßen-Finanzierungs-Aktiengesellschaft</div>
+        <div class="mini"><b>GO-Maut</b>Fahrleistungsabhängige Maut für Fahrzeuge über 3,5 t tzGm</div>
+        <div class="mini"><b>tzGm</b>Technisch zulässige Gesamtmasse</div>
+        <div class="mini"><b>hzG</b>Höchstes zulässiges Gesamtgewicht</div>
+        <div class="mini"><b>OBU</b>On-Board Unit – elektronisches Fahrzeuggerät</div>
+        <div class="mini"><b>EETS</b>European Electronic Toll Service</div>
+        <div class="mini"><b>EURO</b>EURO-Emissionsklasse des Fahrzeugs</div>
+        <div class="mini"><b>IG-L</b>Immissionsschutzgesetz – Luft</div>
+        <div class="mini"><b>KFG</b>Kraftfahrgesetz 1967</div>
+      </div>`;
+    detailGrid.innerHTML='';
+  }
+}
+
+
+function renderDetailIT(d){
+  const v=vehicle.value;
+  const isTrailer=['carTrailer','m35Trailer','mHeavyTrailer'].includes(v);
+  const isHeavy=['m2','m3','m4','mHeavyTrailer'].includes(v);
+  const over7=lengthSel.value==='long';
+
+  if(activeTab==='toll'){
+    detailTitle.textContent='💶 Maut Italien im Detail';
+    detailText.innerHTML=`
+      <p style="margin-top:0">Italien hat auf dem größten Teil des Autobahnnetzes eine <b>streckenabhängige Maut</b>. Es gibt keine allgemeine Vignette.</p>
+      <p>Auf dem Netz von Autostrade per l’Italia und fast allen anderen Konzessionären gilt die Klassifizierung nach <b>Achsen und Fahrzeughöhe</b>: Bei Fahrzeugen mit genau 2 Achsen entscheidet die Höhe über der Vorderachse. Bis 1,30 m = Klasse A, über 1,30 m = <b>Klasse B</b>. Ab 3 Achsen zählt die Gesamtzahl der Achsen von Fahrzeug bzw. Fahrzeugkombination.</p>
+      <p>Für deine Auswahl ergibt sich: <b>${d.toll}</b> – ${d.tollNote}.</p>
+      <p><b>Wichtig:</b> Das Fahrzeuggewicht selbst bestimmt die normale italienische Autobahn-Mautklasse nicht. Einzelne Tunnel, Sonderstrecken und Free-Flow-Netze können eigene Tariflogiken haben. Die <b>Pedemontana Lombarda (A36/A59/A60)</b> verwendet beispielsweise eine eigene <b>volumetrische Fahrzeugklassifizierung</b>; die oben angezeigte ASPI-Achsklasse darf dort deshalb nicht einfach übernommen werden.</p>
+    `;
+    detailGrid.innerHTML=`
+      <div class="mini"><b>2 Achsen</b>Klasse A bis 1,30 m an der Vorderachse · Klasse B über 1,30 m.</div>
+      <div class="mini"><b>3 / 4 / 5+ Achsen</b>Klasse 3 · Klasse 4 · Klasse 5.</div>
+      <div class="mini"><b>➕ Anhänger</b>Die Anhängerachsen werden bei der normalen Autobahnmaut mitgezählt.</div>
+    `;
+  }
+
+  else if(activeTab==='speed'){
+    detailTitle.textContent='🚦 Tempo Italien im Detail';
+
+    let extra='';
+    if(v==='car'||v==='m35'){
+      extra='<p>Bei Niederschlag sinken die allgemeinen Höchstgrenzen auf Autobahnen auf 110 km/h und auf außerörtlichen Hauptstraßen auf 90 km/h.</p>';
+    }
+    if(isHeavy && !isTrailer){
+      extra+=`<p>Für schwere Wohnmobile gilt die gewählte Gewichtsklasse: <b>${weightBand.value==='over12'?'über 12 t':'über 3,5 t bis 12 t'}</b>.</p>`;
+    }
+    if(isTrailer){
+      extra+=`<p>Für Fahrzeugkombinationen mit Anhänger gilt nach Art. 142 grundsätzlich <b>70 km/h außerhalb geschlossener Ortschaften</b> und <b>80 km/h auf Autobahnen</b>.</p>`;
+    }
+
+    detailText.innerHTML=`
+      <p style="margin-top:0">Für deine Auswahl gilt: <b>${d.speed}</b>.</p>
+      <p>Reihenfolge: <b>innerorts · Landstraße · außerörtliche Hauptstraße/Schnellstraße · Autobahn</b>. Niedrigere Beschilderung geht immer vor.</p>
+      ${extra}
+    `;
+
+    detailGrid.innerHTML=`
+      <div class="mini"><b>🚐 Wohnmobil bis 3,5 t solo</b>50 · 90 · 110 · 130 km/h</div>
+      <div class="mini"><b>🚍 Wohnmobil >3,5 bis 12 t solo</b>50 · 80 · 80 · 100 km/h</div>
+      <div class="mini"><b>🚍 Wohnmobil >12 t solo</b>50 · 70 · 70 · 80 km/h</div>
+      <div class="mini"><b>➕ Mit Anhänger</b>50 · 70 · 70 · 80 km/h</div>
+    `;
+  }
+
+  else if(activeTab==='overtake'){
+    detailTitle.textContent='🚛 Überholverbot Italien im Detail';
+    detailText.innerHTML=`
+      <p style="margin-top:0"><b>Für ein reguläres Wohnmobil gilt das spezielle italienische Überholverbotszeichen für Fahrzeuge über 3,5 t nicht automatisch.</b></p>
+      <p>Die italienische Ausführungsverordnung definiert das Zeichen „Divieto di sorpasso per i veicoli di massa a pieno carico superiore a 3,5 t“ für Fahrzeuge über 3,5 t, die <b>nicht zur Personenbeförderung bestimmt</b> sind. In den offiziellen Prüfunterlagen der Polizia di Stato wird ausdrücklich klargestellt, dass <b>Autocaravan/Camper auch über 3,5 t nicht unter dieses spezielle Zeichen fallen</b>.</p>
+      <p>Das <b>allgemeine Überholverbot</b>, Zusatzzeichen sowie örtliche oder streckenbezogene Anordnungen gelten selbstverständlich trotzdem.</p>
+    `;
+    detailGrid.innerHTML=`
+      <div class="mini"><b>🟢 Autocaravan</b>Spezialzeichen >3,5 t gilt nicht allein wegen des Gewichts.</div>
+      <div class="mini"><b>⛔ Allgemeines Überholverbot</b>Gilt auch für Wohnmobile.</div>
+      <div class="mini"><b>📄 Grundlage</b>CdS Art. 148 + Ausführungsverordnung Art. 117 / Fig. II.52.</div>
+    `;
+  }
+
+  else if(activeTab==='box'){
+    detailTitle.textContent='📡 Mautbox Italien im Detail';
+    detailText.innerHTML=`
+      <p style="margin-top:0">Eine Mautbox ist in Italien <b>nicht vorgeschrieben</b>. An klassischen Mautstationen kann je nach Spur bar, mit Karte oder elektronisch bezahlt werden.</p>
+      <p>Für leichte Fahrzeuge und Wohnmobile gibt es Telepass bzw. kompatible Mautboxen. Für schwere private Wohnmobile sind aktuell unter anderem die <b>DKV/ADAC Camper Mautbox</b> und die <b>große maut1-Mautbox</b> nutzbar. Bei der DKV/ADAC-Camperbox ist Italien derzeit <b>ohne Sizilien</b> abgedeckt; maut1 nennt für die große Box <b>Italien einschließlich Sizilien</b> und zusätzlich die <b>Fährverbindung Villa San Giovanni–Sizilien</b>.</p>
+      <p><b>Free Flow:</b> Auf mehreren Strecken gibt es keine Schranken. Dazu gehören u. a. die Pedemontana Lombarda (A36/A59/A60), A33 Asti–Cherasco sowie seit 01.03.2026 der Raccordo Ospitaletto–Montichiari. Ohne aktives Telepedaggio oder hinterlegtes Kennzeichen muss der Transit bei den jeweiligen Betreibern fristgerecht nachbezahlt werden. Bei diesen aktuell genannten Free-Flow-Systemen beträgt die Zahlungsfrist <b>15 Tage nach der Durchfahrt</b>.</p>
+    `;
+    detailGrid.innerHTML=`
+      <div class="mini"><b>✅ Klassische Maut</b>Bar · Karte · Telepass/kompatible Box.</div>
+      <div class="mini"><b>🚍 Schwere Wohnmobile</b>DKV/ADAC Camperbox ✅ (Italien ohne Sizilien) · maut1 groß ✅.</div>
+      <div class="mini"><b>📡 Free Flow</b>Kennzeichen/OBU wird automatisch erkannt; bei den genannten Systemen innerhalb von 15 Tagen bezahlen, sofern keine automatische Abrechnung besteht.</div>
+    `;
+  }
+
+  else if(activeTab==='special'){
+    detailTitle.textContent='⚠️ Besonderheiten Italien';
+    detailText.innerHTML=`
+      <ul style="margin:0;padding-left:20px">
+        <li style="margin:9px 0"><b>Winterausrüstung:</b> Es gibt keine pauschale Pflicht auf jeder italienischen Straße. Auf Strecken mit entsprechender Verordnung/Beschilderung gilt typischerweise vom <b>15. November bis 15. April</b>: Winterreifen oder geeignete Schneeketten/Schneehilfen an Bord. Regional können andere Zeiträume gelten.</li>
+        <li style="margin:9px 0"><b>ZTL:</b> Viele Städte haben kamerakontrollierte <b>Zone a Traffico Limitato</b>. Einfahrt nur entsprechend der lokalen Regelung; bei Hotels innerhalb einer ZTL vorher klären, ob das Kennzeichen gemeldet werden muss.</li>
+        <li style="margin:9px 0"><b>Free Flow:</b> Auf A36/A59/A60, Teilen der A33 sowie dem Raccordo Ospitaletto–Montichiari existieren schrankenlose Mautabschnitte. Ohne Telepedaggio muss rechtzeitig bezahlt werden.</li>
+        <li style="margin:9px 0"><b>Fahrzeuge/Gespanne über 7 m:</b> Auf Autobahnen mit drei oder mehr Fahrstreifen dürfen nur die beiden rechten Fahrstreifen benutzt werden.</li>
+        <li style="margin:9px 0"><b>Geschwindigkeitskennzeichnung:</b> Für Fahrzeuge mit besonderen gesetzlichen Tempolimits verlangt Art. 142 Abs. 4 die zulässigen Höchstgeschwindigkeiten am Heck; bei Fahrzeugkombinationen am Anhänger.</li>
+        <li style="margin:9px 0"><b>Schwere Wohnmobile:</b> Über 3,5 t bis 12 t gelten 80 km/h außerhalb geschlossener Ortschaften und 100 km/h auf Autobahnen; über 12 t 70/80 km/h.</li>
+        <li style="margin:9px 0"><b>Mitführpflichten & Sicherheitsausrüstung:</b>
+          <ul style="margin-top:7px;padding-left:20px">
+            <li style="margin:6px 0"><b>🦺 Warnweste / reflektierende Kleidung:</b> Bei Panne/Unfall bzw. beim Verlassen des Fahrzeugs in den gesetzlich beschriebenen Situationen Pflicht. Genügend Warnwesten für alle Personen, die aussteigen müssen, griffbereit im Fahrzeug halten.</li>
+            <li style="margin:6px 0"><b>🔺 Warndreieck:</b> Pflicht im Kraftfahrzeug.</li>
+            <li style="margin:6px 0"><b>🩹 Verbandkasten:</b> Für normale private Pkw und Wohnmobile keine allgemeine Mitführpflicht; empfohlen.</li>
+            <li style="margin:6px 0"><b>🧯 Feuerlöscher:</b> Für normale private Pkw und Wohnmobile keine allgemeine Mitführpflicht; empfohlen.</li>
+            <li style="margin:6px 0"><b>🚨 Separate Warn-/Pannenleuchte:</b> Keine allgemeine Mitführpflicht für normale private Pkw/Wohnmobile.</li>
+            <li style="margin:6px 0"><b>💡 Ersatzlampen:</b> Keine allgemeine Mitführpflicht; bei selbst wechselbaren Leuchtmitteln als Pannenvorsorge empfehlenswert.</li>
+            <li style="margin:6px 0"><b>🛞 Ersatzrad / Pannenset:</b> Keine allgemeine Mitführpflicht; geeignete Pannenvorsorge empfohlen.</li>
+            <li style="margin:6px 0"><b>🍷 Alkoholtester:</b> Keine allgemeine Mitführpflicht.</li>
+          </ul>
+        </li>
+      </ul>
+    `;
+    detailGrid.innerHTML=`
+      <div class="mini"><b>🏙 ZTL</b>Lokale Zufahrtsregeln unbedingt vor Einfahrt prüfen.</div>
+      <div class="mini"><b>❄️ Winter</b>Typisch 15.11.–15.04. auf ausgeschilderten/verordneten Strecken.</div>
+      <div class="mini"><b>🧰 Sicherheitsausrüstung</b>Pflicht: Warndreieck und Warnweste/reflektierende Kleidung bei Panne bzw. Aussteigen. Verbandkasten und Feuerlöscher sind für normale private Pkw/Wohnmobile nicht allgemein vorgeschrieben.</div>
+      ${v==='car'
+        ? '<div class="mini"><b>🚗 Pkw</b>Für einen normalen Pkw ist keine zusätzliche Längenangabe erforderlich.</div>'
+        : `<div class="mini"><b>🛣 ${over7?'Über 7 m':'Bis 7 m'}</b>${over7?'Auf 3+ Fahrstreifen nur die zwei rechten Spuren benutzen.':'Die besondere >7-m-Spurregel greift für diese Auswahl nicht.'}</div>`
+      }
+    `;
+  }
+
+  else if(activeTab==='sources'){
+    detailTitle.textContent='📚 Quellen & Recherche – Italien';
+    detailText.innerHTML=`
+      <div style="display:grid;gap:12px">
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Autostrade per l’Italia – Mautklassen:</b> <a href="https://www.autostrade.it/it/web/autostrade/servizi-al-cliente/pedaggio/classi-di-pedaggio" target="_blank" rel="noopener">Classi di pedaggio</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Codice della Strada – Geschwindigkeit:</b> <a href="https://www.normattiva.it/atto/caricaDettaglioAtto?atto.articolo.numero=142&atto.codiceRedazionale=092G0306&atto.dataPubblicazioneGazzetta=1992-05-18" target="_blank" rel="noopener">Art. 142</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>ACI – Camper und Tempolimits:</b> <a href="https://www.aci.it/fileadmin/documenti/viaggia_con_noi/pdf/ita/17__Camperisti.pdf" target="_blank" rel="noopener">Camperisti</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Überholen:</b> <a href="https://www.aci.it/fileadmin/cds/art-148.php" target="_blank" rel="noopener">CdS Art. 148</a> · Ausführungsverordnung Art. 117 / Fig. II.52</div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Autobahn-Spurregel:</b> <a href="https://www.aci.it/fileadmin/cds/art-176.php" target="_blank" rel="noopener">CdS Art. 176</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Winterausrüstung:</b> <a href="https://www.mit.gov.it/normativa/circolare-protocollo-24783-1049-del-17012014" target="_blank" rel="noopener">Ministero delle Infrastrutture e dei Trasporti</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Warndreieck / Warnweste:</b> <a href="https://www.aci.it/fileadmin/documenti/viaggia_con_noi/pdf/ted/1__Gesetzlich_vorgeschriebene_Dokumente_und_Sicherheitsmassnahmen__Sicherheitsgurte__Strassenvorschriften.pdf" target="_blank" rel="noopener">ACI – Autofahren in Italien</a></div>
+        <div><span class="badge ok">🟢 gegengeprüft 2026</span> <b>Mitführpflichten:</b> <a href="https://www.oeamtc.at/thema/reiseplanung/mitfuehrpflichten-fuer-autofahrer-in-europa-16183282" target="_blank" rel="noopener">ÖAMTC – Mitführpflichten Europa 2026</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>ZTL:</b> <a href="https://www.mit.gov.it/normativa/autorizzazioni-per-le-zone-traffico-limitato-ztl-ai-comuni" target="_blank" rel="noopener">MIT – ZTL</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Free Flow:</b> <a href="https://www.pedemontana.com/it/pedaggio-e-assistenza/faq/free-flow-pagamento-pedaggio" target="_blank" rel="noopener">Pedemontana Lombarda</a> · <a href="https://www.asticuneo.it/faq/" target="_blank" rel="noopener">A33 Asti–Cuneo</a> · <a href="https://www.autoviapadana.it/il-sistema-free-flow/" target="_blank" rel="noopener">A21 Raccordo Ospitaletto–Montichiari</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>ADAC/DKV Camper Mautbox:</b> <a href="https://www.adac.de/fahrzeugwelt/maut-vignette/mautbox/wohnmobil-ueber-3-5-t/" target="_blank" rel="noopener">Italien ohne Sizilien</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>maut1 große Mautbox:</b> <a href="https://www.maut1.de/haeufige-fragen/welche-laender-sind-freigeschaltet-mautbox-ueber-3-m-hoehe" target="_blank" rel="noopener">Italien inkl. Sizilien und Fähre Villa San Giovanni</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Offizielle Führerschein-Prüffragen:</b> <a href="https://www.ilportaledellautomobilista.it/" target="_blank" rel="noopener">Ministero delle Infrastrutture e dei Trasporti – Anhänger-Tempo und Überholverbot</a></div>
+      </div>
+      <p style="margin-top:16px"><b>Prüfstand:</b> 27.10.2026 · <b>Gegencheck abgeschlossen.</b> Bei lokalen ZTL, saisonalen Winterverordnungen und Sonderstrecken ist die jeweils aktuelle örtliche Regelung maßgeblich.</p>
+    `;
+    detailGrid.innerHTML='';
+  }
+
+  else if(activeTab==='abbr'){
+    detailTitle.textContent='📖 Abkürzungen Italien';
+    detailText.innerHTML=`
+      <div class="detail-grid" style="margin-top:0">
+        <div class="mini"><b>ASPI</b>Autostrade per l’Italia</div>
+        <div class="mini"><b>ACI</b>Automobile Club d’Italia</div>
+        <div class="mini"><b>CdS</b>Codice della Strada – italienische Straßenverkehrsordnung</div>
+        <div class="mini"><b>ZTL</b>Zona a Traffico Limitato – verkehrsbeschränkte Zone</div>
+        <div class="mini"><b>OBU</b>On-Board Unit – elektronisches Mautgerät</div>
+        <div class="mini"><b>EETS</b>European Electronic Toll Service</div>
+        <div class="mini"><b>MLFF</b>Multi-Lane Free Flow – schrankenlose Mauterfassung</div>
+        <div class="mini"><b>Telepedaggio</b>Elektronische Mautzahlung per Fahrzeuggerät</div>
+      </div>
+    `;
+    detailGrid.innerHTML='';
+  }
+}
+
+
+function renderDetailFR(d){
+  const v=vehicle.value;
+  const isTrailer=['carTrailer','m35Trailer','mHeavyTrailer'].includes(v);
+  const isHeavy=['m2','m3','m4','mHeavyTrailer'].includes(v);
+  const over7=isTrailer && lengthSel.value==='long';
+
+  if(activeTab==='toll'){
+    detailTitle.textContent='💶 Maut Frankreich im Detail';
+    detailText.innerHTML=`
+      <p style="margin-top:0">Frankreich hat auf großen Teilen des Autobahnnetzes eine <b>streckenabhängige Maut</b>. Es gibt keine allgemeine Autobahnvignette.</p>
+      <p>Die französische Autobahnklasse richtet sich nach <b>Gesamthöhe, PTAC des Zugfahrzeugs und Achszahl</b>. Für Gespanne wird bei der Gewichtsschwelle nur der PTAC des Zugfahrzeugs berücksichtigt.</p>
+      <p>Für deine aktuelle Auswahl ergibt sich: <b>${d.toll}</b> – ${d.tollNote}.</p>
+      <p><b>Wichtig:</b> Dachboxen, Antennen und ähnliche aufgesetzte Teile werden bei der Höhenklassifizierung grundsätzlich nicht wie feste Fahrzeugaufbauten behandelt. Einzelne Tunnel, Brücken und Sonderkonzessionen können eigene Klassen oder Tarife haben.</p>
+    `;
+    detailGrid.innerHTML=`
+      <div class="mini"><b>Klasse 1</b>Bis 2 m Höhe und PTAC des Zugfahrzeugs bis 3,5 t.</div>
+      <div class="mini"><b>Klasse 2</b>Über 2 m bis unter 3 m und PTAC des Zugfahrzeugs bis 3,5 t.</div>
+      <div class="mini"><b>Klasse 3</b>2 Achsen und mindestens 3 m Höhe oder PTAC über 3,5 t.</div>
+      <div class="mini"><b>Klasse 4</b>3+ Achsen bei schweren/hohen Fahrzeugen oder Gespann mit schwerem Zugfahrzeug bzw. Höhe ab 3 m.</div>
+    `;
+  }
+
+  else if(activeTab==='speed'){
+    detailTitle.textContent='🚦 Tempo Frankreich im Detail';
+
+    let explanation='';
+    if(v==='car'||v==='m35'){
+      explanation=`
+        <p>Für Pkw und Wohnmobile bis 3,5 t gelten grundsätzlich die normalen französischen Höchstgeschwindigkeiten. Auf normalen zweispurigen Straßen ohne Mitteltrennung gilt meist <b>80 km/h</b>; einzelne Départements können bestimmte Abschnitte wieder mit <b>90 km/h</b> freigeben.</p>
+        <p>Bei Regen gelten für leichte Fahrzeuge auf Autobahnen grundsätzlich 110 km/h und auf zweibahnigen Schnellstraßen 100 km/h.</p>`;
+    }else if(['m2','m3','m4'].includes(v)){
+      explanation=weightBand.value==='over12'
+        ? `<p>Bei einem Wohnmobil über 12 t greifen die allgemeinen Grenzen für Fahrzeuge über 3,5 t: <b>90 km/h Autobahn, 80 km/h auf prioritären bzw. sonstigen Straßen</b>.</p>`
+        : `<p>Ein Wohnmobil über 3,5 t bis einschließlich 12 t ist als Fahrzeug zur Personenbeförderung nach Art. R413-8-1 auf <b>110 km/h Autobahn, 100 km/h auf prioritären Straßen mit getrennten Richtungsfahrbahnen und 80 km/h auf anderen Straßen</b> begrenzt.</p>`;
+    }else if(isTrailer){
+      explanation=comboWeight.value==='le35'
+        ? `<p>Bleibt das zulässige Gesamtgewicht des Gespanns bei höchstens 3,5 t, gelten grundsätzlich die normalen Grenzen für leichte Fahrzeuge.</p>`
+        : comboWeight.value==='gt35le12'
+          ? `<p>Bei einem Gespann mit PTRA über 3,5 t bis 12 t gilt Art. R413-8: <b>90 km/h Autobahn, 90 km/h auf prioritären Straßen mit getrennten Richtungsfahrbahnen und 80 km/h auf anderen Straßen</b>.</p>`
+          : `<p>Bei einem Gespann mit PTRA über 12 t gilt weiterhin 90 km/h auf Autobahnen; auf sonstigen Straßen kann die Grenze bei Gespannen auf <b>60 km/h</b> sinken. Deshalb zeigt der Schnellcheck dort 60–80 km/h je nach Straßenart.</p>`;
+    }
+
+    detailText.innerHTML=`
+      <p style="margin-top:0">Für deine Auswahl zeigt der Schnellcheck: <b>${d.speed}</b>.</p>
+      <p>Reihenfolge: <b>innerorts · Landstraße · getrennte Schnellstraße · Autobahn</b>. Die konkrete Beschilderung geht immer vor.</p>
+      ${explanation}
+    `;
+
+    detailGrid.innerHTML=`
+      <div class="mini"><b>🚗 Pkw / Wohnmobil ≤3,5 t</b>50 · 80/90 · 110 · 130 km/h</div>
+      <div class="mini"><b>🚍 Wohnmobil >3,5 bis 12 t solo</b>50 · 80 · 100 · 110 km/h</div>
+      <div class="mini"><b>🚍 Wohnmobil >12 t solo</b>50 · 80 · 80 · 90 km/h</div>
+      <div class="mini"><b>➕ Gespann PTRA >3,5 bis 12 t</b>50 · 80 · 90 · 90 km/h</div>
+    `;
+  }
+
+  else if(activeTab==='overtake'){
+    detailTitle.textContent='🚛 Überholverbot Frankreich im Detail';
+    detailText.innerHTML=`
+      <p style="margin-top:0">Das französische spezielle Überholverbotszeichen <b>B3a</b> richtet sich an Kraftfahrzeuge bzw. Fahrzeugkombinationen <b>zur Güterbeförderung</b> mit PTAC oder PTRA über 3,5 t.</p>
+      <p>Ein reguläres Wohnmobil ist deshalb <b>nicht allein wegen seines Gewichts</b> von diesem speziellen Lkw-/Güterverkehrs-Überholverbot betroffen.</p>
+      <p>Das allgemeine Zeichen <b>B3</b> („Überholen verboten“) sowie Zusatztafeln und örtliche Beschränkungen gelten selbstverständlich auch für Wohnmobile.</p>
+    `;
+    detailGrid.innerHTML=`
+      <div class="mini"><b>🟢 Wohnmobil</b>B3a gilt nicht automatisch nur wegen >3,5 t.</div>
+      <div class="mini"><b>⛔ B3</b>Allgemeines Überholverbot – gilt auch für Wohnmobile.</div>
+      <div class="mini"><b>🚚 B3a</b>Spezialverbot für Gütertransport-Fahrzeuge über der angegebenen Gewichtsgrenze.</div>
+    `;
+  }
+
+  else if(activeTab==='box'){
+    detailTitle.textContent='📡 Mautbox Frankreich im Detail';
+    detailText.innerHTML=`
+      <p style="margin-top:0">Eine Mautbox ist in Frankreich <b>nicht grundsätzlich vorgeschrieben</b>, erleichtert aber klassische Mautstellen und die neuen Free-Flow-Strecken erheblich.</p>
+      <p>Für Pkw und leichte Wohnmobile <b>unter 3 m Höhe und bis 3,5 t</b> kommen z. B. französische Télépéage-Lösungen wie <b>Bip&Go</b> oder entsprechende ADAC-Mautboxen infrage. Ein Wohnmobil bis 3,5 t, das <b>3,00 m oder höher</b> ist, wird mauttechnisch bereits Klasse 3; dafür muss die passende Mautbox separat geprüft werden.</p>
+      <p>Für private schwere Wohnmobile ist die <b>ADAC/DKV Camper Mautbox</b> aktuell für Frankreich freigeschaltet; beim ADAC/DKV-Produkt gehört eine tatsächliche Gesamtmasse über 3,5 t zu den Bestellvoraussetzungen. Die große <b>maut1</b>-Box funktioniert in Frankreich nur, wenn mindestens eines ihrer Kriterien erfüllt ist: Höhe über 3,05 m, tatsächliches Gewicht über 4,5 t oder mehr als zwei Achsen.</p>
+      <p><b>Free Flow:</b> A79, A13/A14 sowie die Ausfahrt Boulay auf der A4 arbeiten ohne klassische Schranke. Ohne aktive automatische Zahlung muss der Transit grundsätzlich innerhalb von <b>72 Stunden</b> bezahlt werden.</p>
+    `;
+    detailGrid.innerHTML=`
+      <div class="mini"><b>🚗 Leichte Fahrzeuge</b>ADAC/Bip&Go bzw. kompatibles Télépéage optional.</div>
+      <div class="mini"><b>🚍 Schwere Wohnmobile</b>ADAC/DKV Camper Mautbox ✅ · maut1 groß abhängig von Fahrzeugmerkmalen.</div>
+      <div class="mini"><b>📡 Free Flow</b>A79 · A13/A14 · A4 Boulay · ohne Automatik innerhalb 72 h zahlen.</div>
+    `;
+  }
+
+  else if(activeTab==='special'){
+    detailTitle.textContent='⚠️ Besonderheiten Frankreich';
+
+    const laneRule=(isHeavy || over7)
+      ? '<b>Spurregel:</b> Auf Straßen mit mindestens drei Fahrstreifen je Richtung dürfen Fahrzeuge über 3,5 t oder Gespanne über 7 m grundsätzlich nur die beiden rechten Fahrstreifen benutzen.'
+      : '<b>Spurregel:</b> Die besondere Zwei-Rechte-Spuren-Regel greift bei dieser Auswahl nur, wenn ein Gespann länger als 7 m wird.';
+
+    detailText.innerHTML=`
+      <ul style="margin:0;padding-left:20px">
+        <li style="margin:9px 0"><b>Crit’Air / ZFE:</b> In französischen Umweltzonen kann eine Crit’Air-Plakette vorgeschrieben sein. Die Einstufung hängt von Fahrzeugart, Kraftstoff und Euro-Norm bzw. Erstzulassung ab. Für ausländische Fahrzeuge die offizielle Crit’Air-Seite verwenden.</li>
+        <li style="margin:9px 0"><b>Angles Morts:</b> Fahrzeuge mit PTAC über 3,5 t müssen seit 2021 die vorgeschriebene Totwinkel-Kennzeichnung sichtbar an den Seiten und am Heck tragen. Das gilt grundsätzlich auch für schwere Wohnmobile.</li>
+        <li style="margin:9px 0"><b>Winterausrüstung:</b> Vom 1. November bis 31. März gilt in ausgewiesenen Gemeinden der Bergregionen eine besondere Ausrüstungspflicht. Für ein reguläres Wohnmobil der Kategorie M1 gilt: entweder abnehmbare Schneeketten/Schneesocken für mindestens zwei Antriebsräder mitführen oder 3PMSF-Winterreifen auf mindestens zwei Rädern <b>jeder Achse</b>. Seit 01.11.2024 reicht die alleinige M+S-Kennzeichnung nicht mehr als gleichwertiger Winterreifen aus.</li>
+        <li style="margin:9px 0"><b>Free Flow:</b> Auf A79, A13/A14 und A4 Boulay ohne aktive automatische Zahlung innerhalb von 72 Stunden bezahlen.</li>
+        <li style="margin:9px 0">${laneRule}</li>
+        <li style="margin:9px 0"><b>Tempo-Kennzeichnung:</b> Fahrzeuge, deren Höchstgeschwindigkeit wegen Gewicht/Betriebsart begrenzt ist, müssen die entsprechenden Geschwindigkeitsangaben sichtbar am Heck tragen.</li>
+        <li style="margin:9px 0"><b>Mitführpflichten & Sicherheitsausrüstung:</b>
+          <ul style="margin-top:7px;padding-left:20px">
+            <li style="margin:6px 0"><b>🦺 Warnweste:</b> Pflicht – griffbereit im Fahrzeug.</li>
+            <li style="margin:6px 0"><b>🔺 Warndreieck:</b> Pflicht. Bei einer Panne Warnblinkanlage einschalten; das Dreieck muss nicht aufgestellt werden, wenn dies eine Gefahr darstellen würde.</li>
+            <li style="margin:6px 0"><b>🚨 Separate Warnleuchte:</b> Für normale private Pkw und Wohnmobile nicht allgemein vorgeschrieben.</li>
+            <li style="margin:6px 0"><b>🧯 Feuerlöscher:</b> Für normale privat genutzte Pkw und Wohnmobile nicht allgemein vorgeschrieben; Mitnahme wird aus Sicherheitsgründen empfohlen.</li>
+            <li style="margin:6px 0"><b>🩹 Verbandkasten:</b> Keine allgemeine Mitführpflicht für normale private Pkw/Wohnmobile; empfohlen.</li>
+            <li style="margin:6px 0"><b>💡 Ersatzlampen:</b> Nicht generell vorgeschrieben, aber empfohlen. Alle vorgeschriebenen Fahrzeugleuchten müssen funktionieren.</li>
+            <li style="margin:6px 0"><b>🛞 Ersatzrad / Pannenset:</b> Kein allgemein vorgeschriebenes Ersatzrad; Pannenvorsorge wird empfohlen.</li>
+            <li style="margin:6px 0"><b>🍷 Alkoholtester:</b> Keine Mitführpflicht mehr.</li>
+          </ul>
+        </li>
+      </ul>
+    `;
+
+    detailGrid.innerHTML=`
+      <div class="mini"><b>🌿 Crit’Air</b>ZFE-Regeln sind lokal unterschiedlich – Plakette und aktuelle Zone prüfen.</div>
+      <div class="mini"><b>⚠️ Angles Morts</b>${isHeavy?'Für diese Fahrzeugauswahl über 3,5 t relevant.':'Bei Fahrzeugen bis 3,5 t nicht erforderlich.'}</div>
+      <div class="mini"><b>❄️ Winter</b>01.11.–31.03. in ausgewiesenen Bergzonen · bei M1: 3PMSF auf mindestens zwei Rädern je Achse oder Ketten/Socken für zwei Antriebsräder.</div>
+      <div class="mini"><b>🧰 Sicherheitsausrüstung</b>Pflicht: Warnweste + Warndreieck. Feuerlöscher, Verbandkasten, Ersatzlampen und separate Warnleuchte sind für normale private Pkw/Wohnmobile nicht allgemein vorgeschrieben.</div>
+    `;
+  }
+
+  else if(activeTab==='sources'){
+    detailTitle.textContent='📚 Quellen & Recherche – Frankreich';
+    detailText.innerHTML=`
+      <div style="display:grid;gap:12px">
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Mautklassen:</b> <a href="https://www.autoroutes.fr/fr/classification-des-vehicules.htm" target="_blank" rel="noopener">ASFA – Classification des véhicules</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Tempo >3,5 t / Gespanne:</b> <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842188/" target="_blank" rel="noopener">Code de la route R413-8</a> · <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000019277066/" target="_blank" rel="noopener">R413-8-1</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Fahrzeugkategorie M / Personenbeförderung:</b> <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000054478354/" target="_blank" rel="noopener">Code de la route R311-1</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Überholverbot B3/B3a:</b> <a href="https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000038120411/" target="_blank" rel="noopener">Signalisation routière – Art. 4</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Zwei-Rechte-Spuren-Regel:</b> <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794472/" target="_blank" rel="noopener">Code de la route R412-25</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Angles Morts:</b> <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000042534807/" target="_blank" rel="noopener">Code de la route R313-32-1</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Warnweste / Warndreieck:</b> französische Straßenverkehrs- und Service-Public-Regeln zur Pannenausrüstung.</div>
+        <div><span class="badge ok">🟢 geprüft</span> <b>Feuerlöscher / Verbandkasten / Ersatzlampen / Ersatzrad / Alkoholtester:</b> für normale private Pkw und Wohnmobile keine allgemeine französische Mitführpflicht; teils ausdrücklich empfohlen.</div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Tempo-Kennzeichnung:</b> <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000037078242/" target="_blank" rel="noopener">Code de la route R413-13</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Crit’Air / ZFE:</b> <a href="https://www.ecologie.gouv.fr/politiques-publiques/certificats-qualite-lair-critair" target="_blank" rel="noopener">Ministère de la Transition écologique</a></div>
+        <div><span class="badge ok">🟢 bestätigt</span> <b>Winterausrüstung:</b> <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000042436965/" target="_blank" rel="noopener">Code de la route D314-8</a> · <a href="https://www.service-public.fr/particuliers/actualites/A14389" target="_blank" rel="noopener">Service-Public.fr</a></div>
         <div><span class="badge ok">🟢 bestätigt</span> <b>Free Flow:</b> <a href="https://www.ecologie.gouv.fr/peage-flux-libre" target="_blank" rel="noopener">französisches Verkehrsministerium</a></div>
         <div><span class="badge ok">🟢 bestätigt</span> <b>ADAC/DKV Camper Mautbox:</b> <a href="https://www.adac.de/fahrzeugwelt/maut-vignette/mautbox/wohnmobil-ueber-3-5-t/" target="_blank" rel="noopener">ADAC – Frankreich freigeschaltet</a></div>
         <div><span class="badge ok">🟢 bestätigt</span> <b>maut1 große Mautbox:</b> <a href="https://www.maut1.de/haeufige-fragen/welche-laender-sind-freigeschaltet-mautbox-ueber-3-m-hoehe" target="_blank" rel="noopener">maut1 – Frankreich-Kriterien</a></div>
