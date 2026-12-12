@@ -214,10 +214,10 @@ document.querySelector("#forgotPasswordBtn").addEventListener("click", async () 
     return;
   }
   note(loginNotice, "Die Anfrage wird bearbeitet …", true);
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: new URL("./passwort/", location.href).href
+  const { data, error } = await supabase.functions.invoke("club-access-request", {
+    body: { action:"password_recovery", email }
   });
-  if (error) {
+  if (error || data?.error) {
     note(loginNotice, "Die Anfrage konnte nicht verarbeitet werden. Bitte versuchen Sie es später erneut.");
     return;
   }
