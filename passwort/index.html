@@ -63,7 +63,9 @@ form.addEventListener("submit", async event => {
   button.disabled = true;
   const { error } = await supabase.auth.updateUser({ password });
   if (error) {
-    show("Das Passwort konnte nicht gespeichert werden. Bitte fordern Sie einen neuen Link an.");
+    show(error.code === "same_password"
+      ? "Das neue Passwort darf nicht mit Ihrem bisherigen Passwort identisch sein. Bitte wählen Sie ein anderes Passwort."
+      : "Das Passwort konnte nicht gespeichert werden. Bitte fordern Sie einen neuen Link an.");
     button.disabled = false;
     return;
   }
