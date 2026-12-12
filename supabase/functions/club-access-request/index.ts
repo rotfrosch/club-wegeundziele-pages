@@ -50,6 +50,40 @@ Deno.serve(async request => {
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return respond({ error:"Ungültige Anfrage." }, 400); }
 
+  if (body.action === "password_recovery") {
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320) {
+      return respond({ ok:true });
+    }
+    const emailHash = await sha256(email);
+    const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const { data: recent } = await admin.from("club_password_recovery_attempts").select("id")
+      .eq("email_hash", emailHash).gte("created_at", cutoff).limit(1).maybeSingle();
+    if (recent) return respond({ ok:true });
+    const { data: attempt } = await admin.from("club_password_recovery_attempts")
+      .insert({ email_hash:emailHash, status:"pending" }).select("id").single();
+    if (!attempt) return respond({ error:"Anfrage konnte nicht verarbeitet werden." }, 500);
+    const { data: link, error: linkError } = await admin.auth.admin.generateLink({
+      type:"recovery", email, options:{ redirectTo:"https://club.wegeundziele.de/passwort/" },
+    });
+    if (linkError || !link.properties?.hashed_token) {
+      await admin.from("club_password_recovery_attempts").update({ status:"ignored" }).eq("id", attempt.id);
+      return respond({ ok:true });
+    }
+    try {
+      const recoveryLink = `https://club.wegeundziele.de/passwort/?token_hash=${encodeURIComponent(link.properties.hashed_token)}`;
+      const messageId = await sendMail(resendKey, sender, email, "Passwort für den Campions Club zurücksetzen", `
+        <p>Sie haben eine Passwortänderung für den Campions Club angefordert.</p>
+        <p><a href="${recoveryLink}">Neues Passwort festlegen</a></p>
+        <p>Der Link ist 24 Stunden gültig und wird erst verwendet, wenn Sie die Passwortänderung auf der Club-Seite persönlich öffnen.</p>`);
+      await admin.from("club_password_recovery_attempts").update({ status:"sent", provider_message_id:messageId, sent_at:new Date().toISOString() }).eq("id", attempt.id);
+    } catch (error) {
+      await admin.from("club_password_recovery_attempts").update({ status:"failed", error_code:error instanceof Error ? error.message.slice(0, 200) : "resend_failed" }).eq("id", attempt.id);
+      return respond({ error:"E-Mail konnte nicht versendet werden." }, 502);
+    }
+    return respond({ ok:true });
+  }
+
   if (body.action === "create") {
     const name = typeof body.circle_member_name === "string" ? body.circle_member_name.trim() : "";
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
