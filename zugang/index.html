@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zugangsanfrage bestätigen · Campions Club</title>
+<link rel="stylesheet" href="../assets/portal.css?v=20261211-portal1">
+</head>
+<body>
+<main class="login-wrap">
+  <section class="panel login">
+    <div class="login-brand"><img class="login-logo" src="../assets/campions-club-logo.png" alt="Campions Club"></div>
+    <h1>Zugangsanfrage bestätigen</h1>
+    <p>Bestätigen Sie Ihre Anfrage erst mit der folgenden Schaltfläche. Automatische E-Mail-Prüfungen können die Anfrage dadurch nicht vorzeitig verbrauchen.</p>
+    <div id="requestNotice" aria-live="polite"></div>
+    <button id="confirmRequest" class="btn-primary" type="button">Anfrage jetzt bestätigen</button>
+    <p><a class="btn btn-soft" href="../">Zur Anmeldung</a></p>
+  </section>
+</main>
+<script type="module">
+import { supabase } from "../assets/auth.js";
+const notice = document.querySelector("#requestNotice");
+const button = document.querySelector("#confirmRequest");
+const token = new URLSearchParams(location.search).get("token") || "";
+const show = (text, ok=false) => {
+  notice.className = text ? "notice " + (ok ? "ok" : "") : "";
+  notice.textContent = text;
+};
+if (!/^[A-Za-z0-9_-]{32,256}$/.test(token)) {
+  button.hidden = true;
+  show("Der Bestätigungslink ist unvollständig oder ungültig.");
+}
+button.addEventListener("click", async () => {
+  button.disabled = true;
+  show("Anfrage wird bestätigt …", true);
+  const { data, error } = await supabase.functions.invoke("club-access-request", {
+    body: { action:"verify", token }
+  });
+  if (error || data?.error || data?.verified !== true) {
+    show("Der Link ist ungültig, abgelaufen oder wurde bereits verwendet. Bitte stellen Sie bei Bedarf eine neue Anfrage.");
+    return;
+  }
+  button.hidden = true;
+  show("Ihre Anfrage wurde bestätigt und an die Club-Verwaltung weitergeleitet. Die Freischaltung erfolgt ausschließlich nach persönlicher Prüfung.", true);
+});
+</script>
+</body>
+</html>
