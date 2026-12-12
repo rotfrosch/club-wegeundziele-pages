@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Club-Verwaltung · Wege & Ziele</title>
-<link rel="stylesheet" href="../assets/portal.css">
+<link rel="stylesheet" href="../assets/portal.css?v=20261211-portal1">
 </head>
 <body>
 <main class="shell admin-shell">
@@ -24,6 +24,13 @@
       <div class="invite-row"><input id="inviteEmail" name="email" type="email" autocomplete="email" required placeholder="name@beispiel.de"><button id="inviteButton" class="btn-primary" type="submit">Einladung senden</button></div>
     </form>
     <p class="small admin-hint">Die Einladung vergibt ausschließlich den Club-Zugang. Homepage-Rechte bleiben unverändert.</p>
+  </section>
+  <section class="panel admin-panel" aria-labelledby="requestsTitle">
+    <div class="admin-section-head">
+      <div><p class="eyebrow">Persönliche Prüfung</p><h2 id="requestsTitle">Zugangsanfragen</h2><p>Eine Freischaltung erfolgt ausschließlich über die Genehmigung in dieser Verwaltung.</p></div>
+      <button id="refreshRequests" class="btn-soft" type="button">Aktualisieren</button>
+    </div>
+    <div class="table-scroll"><table class="user-table"><thead><tr><th>Mitglied</th><th>Nachricht</th><th>Status</th><th>Eingang</th><th>Aktion</th></tr></thead><tbody id="requestsBody"><tr><td colspan="5">Anfragen werden geladen …</td></tr></tbody></table></div>
   </section>
   <section class="panel admin-panel" aria-labelledby="usersTitle">
     <div class="admin-section-head">
@@ -51,6 +58,8 @@ if (!isClubAdmin) {
   const notice = document.querySelector("#adminNotice");
   const usersBody = document.querySelector("#usersBody");
   const refreshButton = document.querySelector("#refreshUsers");
+  const requestsBody = document.querySelector("#requestsBody");
+  const refreshRequests = document.querySelector("#refreshRequests");
   const inviteForm = document.querySelector("#inviteForm");
   const inviteButton = document.querySelector("#inviteButton");
   const formatter = new Intl.DateTimeFormat("de-DE", {dateStyle:"medium", timeStyle:"short"});
@@ -68,7 +77,7 @@ if (!isClubAdmin) {
       const status = user.is_active && user.email_confirmed ? "Aktiv" : (user.is_active ? "Unbestätigt" : "Inaktiv");
       const action = user.email_confirmed
         ? (user.can_delete_user ? '<div class="user-action">' + (!user.club_enabled ? '<span class="small">Kein ausschließliches Club-Konto</span>' : '') + '<button class="btn-danger delete-user" type="button" data-email="' + escapeHtml(user.email) + '">Benutzer löschen</button></div>' : '<span class="small">' + escapeHtml(user.delete_block_reason || "Nur Club-Zugang entfernbar") + '</span>')
-        : (user.club_enabled ? '<button class="btn-danger delete-invitation" type="button" data-email="' + escapeHtml(user.email) + '">Einladung löschen</button>' : '<span class="small">Keine Club-Einladung</span>');
+        : (user.club_enabled ? '<div class="user-action"><button class="btn-soft resend-invitation" type="button" data-email="' + escapeHtml(user.email) + '">Einladung erneut senden</button><button class="btn-danger delete-invitation" type="button" data-email="' + escapeHtml(user.email) + '">Einladung löschen</button></div>' : '<span class="small">Keine Club-Einladung</span>');
       return '<tr data-user-id="' + escapeHtml(user.id) + '"><td><strong>' + escapeHtml(user.display_name || user.email) + '</strong><br><span class="small">' + escapeHtml(user.email) + '</span></td><td><span class="status ' + (status === "Aktiv" ? "live" : "") + '">' + status + '</span></td><td>' + escapeHtml(lastSignIn) + '</td><td><label class="permission-toggle"><input type="checkbox" ' + (user.club_enabled ? "checked" : "") + '><span>' + (user.club_enabled ? "Freigeschaltet" : "Gesperrt") + '</span></label></td><td>' + action + '</td></tr>';
     }).join("");
     usersBody.querySelectorAll(".permission-toggle input").forEach(input => input.addEventListener("change", async event => {
@@ -101,6 +110,18 @@ if (!isClubAdmin) {
         event.currentTarget.disabled = false;
       }
     }));
+    usersBody.querySelectorAll(".resend-invitation").forEach(button => button.addEventListener("click", async event => {
+      const row = event.currentTarget.closest("tr");
+      const email = event.currentTarget.dataset.email || "diese Adresse";
+      event.currentTarget.disabled = true;
+      showNotice("Einladung wird erneut versendet …", true);
+      try {
+        await callAdmin({ action:"resend_invitation", user_id:row.dataset.userId });
+        showNotice("Eine neue Einladung wurde an " + email + " versendet.", true);
+      } catch (error) {
+        showNotice(error.message);
+      } finally { event.currentTarget.disabled = false; }
+    }));
     usersBody.querySelectorAll(".delete-user").forEach(button => button.addEventListener("click", async event => {
       const row = event.currentTarget.closest("tr");
       const email = event.currentTarget.dataset.email || "diesen Benutzer";
@@ -117,6 +138,35 @@ if (!isClubAdmin) {
       }
     }));
   }
+  function renderRequests(requests) {
+    requestsBody.innerHTML = requests.map(request => {
+      const verified = Boolean(request.email_verified_at);
+      const actionable = verified && ["new","in_review"].includes(request.status);
+      const status = request.status === "approved" ? "Genehmigt" : request.status === "rejected" ? "Abgelehnt" : verified ? "Zu prüfen" : "E-Mail unbestätigt";
+      const action = actionable ? '<button class="btn-primary approve-request" type="button">Genehmigen</button>' : '<span class="small">' + escapeHtml(status) + '</span>';
+      return '<tr data-request-id="' + escapeHtml(request.id) + '"><td><strong>' + escapeHtml(request.circle_member_name) + '</strong><br><span class="small">' + escapeHtml(request.email) + '</span></td><td>' + escapeHtml(request.message || "—") + '</td><td><span class="status ' + (request.status === "approved" ? "live" : "") + '">' + escapeHtml(status) + '</span></td><td>' + escapeHtml(formatter.format(new Date(request.created_at))) + '</td><td>' + action + '</td></tr>';
+    }).join("") || '<tr><td colspan="5">Keine Zugangsanfragen vorhanden.</td></tr>';
+    requestsBody.querySelectorAll(".approve-request").forEach(button => button.addEventListener("click", async event => {
+      const row = event.currentTarget.closest("tr");
+      if (!confirm("Diese Mitgliedschaft persönlich genehmigen und den Club-Zugang freischalten?")) return;
+      event.currentTarget.disabled = true;
+      showNotice("Zugang wird freigeschaltet …", true);
+      try {
+        const result = await callAdmin({ action:"approve_access_request", request_id:row.dataset.requestId });
+        showNotice(result.invitation_sent ? "Zugang genehmigt und Einladung versendet." : "Zugang genehmigt.", true);
+        await Promise.all([loadRequests(), loadUsers()]);
+      } catch (error) {
+        showNotice(error.message);
+        event.currentTarget.disabled = false;
+      }
+    }));
+  }
+  async function loadRequests() {
+    refreshRequests.disabled = true;
+    try { const data = await callAdmin({ action:"list_access_requests" }); renderRequests(data.requests || []); }
+    catch (error) { requestsBody.innerHTML = '<tr><td colspan="5">Zugangsanfragen konnten nicht geladen werden.</td></tr>'; showNotice(error.message); }
+    finally { refreshRequests.disabled = false; }
+  }
   async function loadUsers() {
     refreshButton.disabled = true;
     try { const data = await callAdmin(); renderUsers(data.users || []); showNotice(""); }
@@ -124,6 +174,7 @@ if (!isClubAdmin) {
     finally { refreshButton.disabled = false; }
   }
   refreshButton.addEventListener("click", loadUsers);
+  refreshRequests.addEventListener("click", loadRequests);
   inviteForm.addEventListener("submit", async event => {
     event.preventDefault();
     const email = String(new FormData(inviteForm).get("email") || "").trim();
@@ -137,7 +188,7 @@ if (!isClubAdmin) {
     } catch (error) { showNotice(error.message); }
     finally { inviteButton.disabled = false; }
   });
-  await loadUsers();
+  await Promise.all([loadUsers(), loadRequests()]);
   const [{ data: settings }, { data: countries }] = await Promise.all([
     supabase.from("countrycheck_settings").select("online_version,development_version,release_notes,published_at").eq("app_key","countrycheck").single(),
     supabase.from("countrycheck_countries").select("iso_code,country_name,flag,publish_status,last_checked,content_revision").order("country_name")

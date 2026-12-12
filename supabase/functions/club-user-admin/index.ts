@@ -16,6 +16,23 @@ function json(body: unknown, status = 200) {
   });
 }
 
+async function sendInvitation(resendKey: string, from: string, email: string, tokenHash: string) {
+  const link = `https://club.wegeundziele.de/einladung/?token_hash=${encodeURIComponent(tokenHash)}`;
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${resendKey}`, "Content-Type":"application/json" },
+    body: JSON.stringify({
+      from,
+      to:[email],
+      subject:"Ihre Einladung zum Campions Club",
+      html:`<p>Sie wurden persönlich zum Campions Club eingeladen.</p>
+        <p><a href="${link}">Einladung öffnen</a></p>
+        <p>Der Link öffnet zunächst eine Bestätigungsseite. Er wird erst verwendet, wenn Sie dort auf „Einladung annehmen“ klicken.</p>`,
+    }),
+  });
+  if (!response.ok) throw new Error("resend_failed");
+}
+
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("origin");
   if (origin && origin !== allowedOrigin) return json({ error: "Origin nicht erlaubt." }, 403);
@@ -29,6 +46,8 @@ Deno.serve(async (request: Request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  const sender = Deno.env.get("CLUB_EMAIL_FROM") || "Campions Club <support@wegeundziele.de>";
   if (!url || !anonKey || !serviceKey) return json({ error: "Serverkonfiguration unvollständig." }, 500);
 
   const userClient = createClient(url, anonKey, {
@@ -52,19 +71,76 @@ Deno.serve(async (request: Request) => {
   if (groupError || !group) return json({ error: "Club-Gruppe nicht gefunden." }, 500);
 
   if (request.method === "POST") {
-    let body: { action?: unknown; user_id?: unknown; enabled?: unknown; email?: unknown };
+    let body: { action?: unknown; user_id?: unknown; request_id?: unknown; enabled?: unknown; email?: unknown };
     try { body = await request.json(); } catch { return json({ error: "Ungültige Anfrage." }, 400); }
-    if (body.action === "list_users") {
+    if (body.action === "list_access_requests") {
+      const { data: requests, error } = await admin.from("club_access_requests")
+        .select("id,circle_member_name,email,message,status,email_verified_at,matched_user_id,reviewed_at,review_note,created_at")
+        .order("created_at", { ascending:false });
+      if (error) return json({ error:"Zugangsanfragen konnten nicht geladen werden." }, 500);
+      return json({ requests:requests || [] });
+    } else if (body.action === "approve_access_request") {
+      if (typeof body.request_id !== "string") return json({ error:"Ungültige Anfrage." }, 400);
+      const { data: accessRequest, error: requestError } = await admin.from("club_access_requests")
+        .select("id,circle_member_name,email,status,email_verified_at").eq("id", body.request_id).single();
+      if (requestError || !accessRequest) return json({ error:"Zugangsanfrage nicht gefunden." }, 404);
+      if (!accessRequest.email_verified_at || !["new","in_review"].includes(accessRequest.status)) {
+        return json({ error:"Diese Anfrage kann in ihrem aktuellen Status nicht genehmigt werden." }, 409);
+      }
+
+      const authUsers: Array<{ id:string; email?:string; email_confirmed_at?:string }> = [];
+      for (let page=1; page<=20; page+=1) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage:100 });
+        if (error) return json({ error:"Benutzer konnten nicht geprüft werden." }, 500);
+        authUsers.push(...data.users);
+        if (data.users.length < 100) break;
+      }
+      let target = authUsers.find(user => user.email?.toLowerCase() === accessRequest.email.toLowerCase());
+      let invitationToken = "";
+      if (!target) {
+        const { data: link, error } = await admin.auth.admin.generateLink({
+          type:"invite", email:accessRequest.email, options:{
+            redirectTo:"https://club.wegeundziele.de/einladung/",
+            data:{ display_name:accessRequest.circle_member_name },
+          },
+        });
+        if (error || !link.user || !link.properties?.hashed_token) return json({ error:"Das Mitgliedskonto konnte nicht vorbereitet werden." }, 500);
+        target = link.user;
+        invitationToken = link.properties.hashed_token;
+      } else if (!target.email_confirmed_at) {
+        const { data: link, error } = await admin.auth.admin.generateLink({
+          type:"invite", email:accessRequest.email, options:{ redirectTo:"https://club.wegeundziele.de/einladung/" },
+        });
+        if (error || !link.properties?.hashed_token) return json({ error:"Die Einladung konnte nicht vorbereitet werden." }, 500);
+        invitationToken = link.properties.hashed_token;
+      }
+
+      const { data: approved, error: approvalError } = await admin.rpc("approve_existing_club_access_request", {
+        requested_request_id:accessRequest.id,
+        requested_user_id:target.id,
+        requested_reviewer_id:authData.user.id,
+      });
+      if (approvalError || approved?.approved !== true) return json({ error:"Die Club-Freigabe konnte nicht gespeichert werden." }, 500);
+      await admin.from("profiles").update({ display_name:accessRequest.circle_member_name }).eq("id", target.id);
+      if (invitationToken) {
+        if (!resendKey) return json({ error:"Freigabe gespeichert, der E-Mail-Versand ist noch nicht konfiguriert." }, 502);
+        try { await sendInvitation(resendKey, sender, accessRequest.email, invitationToken); }
+        catch { return json({ error:"Freigabe gespeichert, die Einladung konnte jedoch nicht versendet werden." }, 502); }
+      }
+      return json({ ok:true, user_id:target.id, invitation_sent:Boolean(invitationToken) });
+    } else if (body.action === "list_users") {
       // Continue below with the read-only user list.
     } else if (body.action === "invite_user") {
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
         return json({ error: "Bitte eine gültige E-Mail-Adresse eingeben." }, 400);
       }
-      const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-        redirectTo: "https://club.wegeundziele.de/einladung/",
+      const { data: invited, error: inviteError } = await admin.auth.admin.generateLink({
+        type:"invite",
+        email,
+        options:{ redirectTo:"https://club.wegeundziele.de/einladung/" },
       });
-      if (inviteError || !invited.user) {
+      if (inviteError || !invited.user || !invited.properties?.hashed_token) {
         const existing = inviteError?.message?.toLowerCase().includes("already") || inviteError?.status === 422;
         return json({ error: existing ? "Dieser Benutzer ist bereits angelegt. Bitte den Club-Schalter in der Tabelle verwenden." : "Die Einladung konnte nicht versendet werden." }, 400);
       }
@@ -79,7 +155,27 @@ Deno.serve(async (request: Request) => {
         enabled: true,
       });
       if (auditError) return json({ error: "Einladung versendet, Protokollierung fehlgeschlagen." }, 500);
+      try {
+        if (!resendKey) throw new Error("resend_not_configured");
+        await sendInvitation(resendKey, sender, email, invited.properties.hashed_token);
+      } catch {
+        return json({ error:"Das Konto wurde vorbereitet, aber die Einladungs-E-Mail konnte nicht versendet werden. Bitte verwenden Sie ‚Einladung erneut senden‘." }, 502);
+      }
       return json({ ok: true });
+    } else if (body.action === "resend_invitation") {
+      if (typeof body.user_id !== "string") return json({ error:"Ungültige Anfrage." }, 400);
+      const { data: target, error: targetError } = await admin.auth.admin.getUserById(body.user_id);
+      const email = target?.user?.email?.trim().toLowerCase() || "";
+      if (targetError || !target?.user || !email) return json({ error:"Einladung nicht gefunden." }, 404);
+      if (target.user.email_confirmed_at) return json({ error:"Dieses Konto ist bereits bestätigt." }, 409);
+      const { data: link, error: linkError } = await admin.auth.admin.generateLink({
+        type:"invite", email, options:{ redirectTo:"https://club.wegeundziele.de/einladung/" },
+      });
+      if (linkError || !link.properties?.hashed_token) return json({ error:"Die Einladung konnte nicht erneuert werden." }, 400);
+      if (!resendKey) return json({ error:"Der E-Mail-Versand ist noch nicht konfiguriert." }, 502);
+      try { await sendInvitation(resendKey, sender, email, link.properties.hashed_token); }
+      catch { return json({ error:"Die neue Einladung konnte nicht versendet werden." }, 502); }
+      return json({ ok:true });
     } else if (body.action === "delete_invitation") {
       if (typeof body.user_id !== "string") return json({ error: "Ungültige Anfrage." }, 400);
       const { data: target, error: targetError } = await admin.auth.admin.getUserById(body.user_id);

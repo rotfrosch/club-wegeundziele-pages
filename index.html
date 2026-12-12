@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Source+Sans+3:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./assets/portal.css?v=20261105-login3">
+<link rel="stylesheet" href="./assets/portal.css?v=20261211-portal1">
 </head>
 <body>
 <main class="shell">
@@ -29,8 +29,30 @@
       <input id="password" type="password" autocomplete="current-password" required>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
         <button class="btn-primary" type="submit">Anmelden</button>
+        <button id="forgotPasswordBtn" class="btn-soft" type="button">Passwort vergessen</button>
       </div>
     </form>
+
+<details style="margin-top:24px">
+  <summary>Zugang beantragen</summary>
+  <p>Du bist Mitglied im Campions Club und hast noch keinen Zugang?</p>
+  <form id="accessRequestForm">
+    <label for="circleName">Circle-Mitgliedsname</label>
+    <input id="circleName" name="circle_member_name" type="text" minlength="2" maxlength="160" autocomplete="name" required>
+
+    <label for="requestEmail">E-Mail-Adresse</label>
+    <input id="requestEmail" name="email" type="email" maxlength="320" autocomplete="email" required>
+
+    <label for="requestMessage">Nachricht (optional)</label>
+    <textarea id="requestMessage" name="message" rows="3" maxlength="2000"></textarea>
+
+    <button id="accessRequestBtn" class="btn-primary" type="submit">
+      Zugang beantragen
+    </button>
+  </form>
+  <div id="accessRequestNotice" aria-live="polite"></div>
+</details>
+
   </section>
 
   <section id="portalView" class="portal" hidden>
@@ -86,6 +108,8 @@ const portalNotice = document.querySelector("#portalNotice");
 const moduleGrid = document.querySelector("#moduleGrid");
 const adminLink = document.querySelector("#adminLink");
 const userMail = document.querySelector("#userMail");
+const accessRequestForm = document.querySelector("#accessRequestForm");
+const accessRequestNotice = document.querySelector("#accessRequestNotice");
 
 const note = (el, text, ok=false) => {
   el.innerHTML = text ? '<div class="notice ' + (ok ? 'ok' : '') + '">' + text + '</div>' : '';
@@ -181,6 +205,43 @@ loginForm.addEventListener("submit", async e => {
     return;
   }
   showPortal(data.session);
+});
+
+document.querySelector("#forgotPasswordBtn").addEventListener("click", async () => {
+  const email = document.querySelector("#email").value.trim().toLowerCase();
+  if (!email) {
+    note(loginNotice, "Bitte zuerst Ihre E-Mail-Adresse eingeben.");
+    return;
+  }
+  note(loginNotice, "Die Anfrage wird bearbeitet …", true);
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: new URL("./passwort/", location.href).href
+  });
+  if (error) {
+    note(loginNotice, "Die Anfrage konnte nicht verarbeitet werden. Bitte versuchen Sie es später erneut.");
+    return;
+  }
+  note(loginNotice, "Falls ein freigeschaltetes Konto vorhanden ist, wurde eine E-Mail zum Zurücksetzen des Passworts versendet.", true);
+});
+
+accessRequestForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = document.querySelector("#accessRequestBtn");
+  const values = Object.fromEntries(new FormData(accessRequestForm));
+  button.disabled = true;
+  note(accessRequestNotice, "Anfrage wird sicher übermittelt …", true);
+  try {
+    const { data, error } = await supabase.functions.invoke("club-access-request", {
+      body: { action:"create", ...values }
+    });
+    if (error || data?.error) throw new Error(data?.error || error?.message);
+    accessRequestForm.reset();
+    note(accessRequestNotice, "Bitte prüfen Sie jetzt Ihr E-Mail-Postfach und bestätigen Sie Ihre Anfrage.", true);
+  } catch {
+    note(accessRequestNotice, "Die Anfrage konnte nicht übermittelt werden. Bitte versuchen Sie es später erneut.");
+  } finally {
+    button.disabled = false;
+  }
 });
 
 document.querySelector("#logoutBtn").addEventListener("click", async () => {

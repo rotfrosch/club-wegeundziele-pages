@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passwort zurücksetzen · Campions Club</title>
+<link rel="stylesheet" href="../assets/portal.css?v=20261211-portal1">
+</head>
+<body>
+<main class="login-wrap">
+  <section class="panel login">
+    <div class="login-brand"><img class="login-logo" src="../assets/campions-club-logo.png" alt="Campions Club"></div>
+    <h1>Neues Passwort festlegen</h1>
+    <div id="passwordNotice" aria-live="polite"></div>
+    <form id="passwordForm" hidden>
+      <label for="password">Neues Passwort</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+      <label for="passwordRepeat">Passwort wiederholen</label>
+      <input id="passwordRepeat" name="passwordRepeat" type="password" autocomplete="new-password" minlength="10" required>
+      <button class="btn-primary" type="submit">Passwort speichern</button>
+    </form>
+    <p><a class="btn btn-soft" href="../">Zur Anmeldung</a></p>
+  </section>
+</main>
+<script type="module">
+import { supabase } from "../assets/auth.js";
+const form = document.querySelector("#passwordForm");
+const notice = document.querySelector("#passwordNotice");
+const show = (text, ok=false) => {
+  notice.className = text ? "notice " + (ok ? "ok" : "") : "";
+  notice.textContent = text;
+};
+
+const { data: { session } } = await supabase.auth.getSession();
+if (session) form.hidden = false;
+else show("Der Link ist ungültig oder abgelaufen. Bitte fordern Sie über die Anmeldung einen neuen Link an.");
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  const values = new FormData(form);
+  const password = String(values.get("password") || "");
+  if (password !== values.get("passwordRepeat")) return show("Die beiden Passwörter stimmen nicht überein.");
+  const button = form.querySelector("button");
+  button.disabled = true;
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    show("Das Passwort konnte nicht gespeichert werden. Bitte fordern Sie einen neuen Link an.");
+    button.disabled = false;
+    return;
+  }
+  await supabase.auth.signOut();
+  form.hidden = true;
+  show("Ihr Passwort wurde gespeichert. Sie können sich jetzt anmelden.", true);
+});
+</script>
+</body>
+</html>

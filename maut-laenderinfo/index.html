@@ -923,6 +923,7 @@ select{
       <div>
         <strong>Hinweis zum Fahrzeugprofil</strong>
         <span>Zusätzliche Felder erscheinen nur dann, wenn sie für dein Fahrzeug relevant sind.</span>
+        <span id="vehicleSaveStatus" aria-live="polite"></span>
       </div>
     </div>
   </div>
@@ -2678,6 +2679,70 @@ else{
  const member=await allowed("club:portal:view"),admin=await allowed("club:admin");
  if(!member&&!admin){location.replace("../?denied=1")}
  else{
+  const profileFields={
+    vehicle:document.querySelector("#vehicle"),
+    brake:document.querySelector("#brake"),
+    motorhomeAxles:document.querySelector("#motorhomeAxles"),
+    weightBand:document.querySelector("#weightBand"),
+    heightBand:document.querySelector("#heightBand"),
+    length:document.querySelector("#length")
+  };
+  const saveStatus=document.querySelector("#vehicleSaveStatus");
+  const setStatus=text=>{if(saveStatus)saveStatus.textContent=text};
+  const trailerTypes=new Set(["carTrailer","m35Trailer","mHeavyTrailer"]);
+  let hasExistingProfile=false;
+  const profilePayload=()=>{
+    const type=profileFields.vehicle.value;
+    const preferences=Object.fromEntries(Object.entries(profileFields).map(([key,field])=>[key,field.value]));
+    const axleFallback={m2:2,m3:3,m4:4}[type];
+    const weight=type==="m35"||type==="m35Trailer"||type==="car"||type==="carTrailer"?3.5:
+      (profileFields.weightBand.value==="over12"?12.01:(type?12:null));
+    const height={le2:2,between2and3:2.5,ge3:3}[profileFields.heightBand.value];
+    const length={short:7,long:7.01}[profileFields.length.value];
+    return {
+      user_id:sessionData.session.user.id,
+      ...(!hasExistingProfile?{vehicle_name:profileFields.vehicle.selectedOptions[0]?.textContent?.trim()||"Mein Fahrzeug"}:{}),
+      vehicle_type:type==="carTrailer"?"wohnwagen":type==="m35"?"campingbus":"sonstiges",
+      length_m:Number.isFinite(length)?length:7,
+      height_m:Number.isFinite(height)?height:2,
+      gross_weight_t:Number.isFinite(weight)?weight:3.5,
+      axle_count:Number(profileFields.motorhomeAxles.value)||axleFallback||2,
+      has_trailer:trailerTypes.has(type),
+      trailer_gross_weight_t:trailerTypes.has(type)?(profileFields.brake.value==="unbraked"?.75:.751):null,
+      portal_preferences:preferences,
+      updated_at:new Date().toISOString()
+    };
+  };
+  let saveTimer;
+  const saveProfile=()=>{
+    clearTimeout(saveTimer);
+    if(!profileFields.vehicle.value)return;
+    setStatus("Fahrzeugprofil wird gespeichert …");
+    saveTimer=setTimeout(async()=>{
+      const {error}=await supabase.from("motorhome_profiles").upsert(profilePayload(),{onConflict:"user_id"});
+      setStatus(error?"Fahrzeugprofil konnte nicht gespeichert werden.":"Fahrzeugprofil dauerhaft gespeichert.");
+    },350);
+  };
+  const {data:savedProfile}=await supabase.from("motorhome_profiles")
+    .select("vehicle_type,length_m,height_m,gross_weight_t,axle_count,has_trailer,trailer_gross_weight_t,portal_preferences")
+    .eq("user_id",sessionData.session.user.id).maybeSingle();
+  if(savedProfile){
+    hasExistingProfile=true;
+    const preferences=savedProfile.portal_preferences&&typeof savedProfile.portal_preferences==="object"?savedProfile.portal_preferences:{};
+    const legacyVehicle=savedProfile.vehicle_type==="wohnwagen"?"carTrailer":
+      savedProfile.gross_weight_t<=3.5?(savedProfile.has_trailer?"m35Trailer":"m35"):
+      savedProfile.has_trailer?"mHeavyTrailer":savedProfile.axle_count>=4?"m4":savedProfile.axle_count===3?"m3":"m2";
+    profileFields.vehicle.value=preferences.vehicle||legacyVehicle;
+    profileFields.vehicle.dispatchEvent(new Event("change"));
+    profileFields.motorhomeAxles.value=preferences.motorhomeAxles||String(Math.min(5,savedProfile.axle_count));
+    profileFields.weightBand.value=preferences.weightBand||(savedProfile.gross_weight_t>12?"over12":"upto12");
+    profileFields.heightBand.value=preferences.heightBand||(savedProfile.height_m>=3?"ge3":savedProfile.height_m>2?"between2and3":"le2");
+    profileFields.length.value=preferences.length||(savedProfile.length_m>7?"long":"short");
+    profileFields.brake.value=preferences.brake||(savedProfile.trailer_gross_weight_t&&savedProfile.trailer_gross_weight_t<=.75?"unbraked":"braked");
+    profileFields.vehicle.dispatchEvent(new Event("change"));
+    setStatus("Gespeichertes Fahrzeugprofil geladen.");
+  }
+  Object.values(profileFields).forEach(field=>field?.addEventListener("change",saveProfile));
   const {data:s}=await supabase.from("countrycheck_settings").select("online_version,development_version").eq("app_key","countrycheck").maybeSingle();
   document.querySelector("#clubVersion").textContent=s&&s.online_version!=="—"?`Online ${s.online_version}`:(s?`Entwicklung ${s.development_version}`:"Entwicklung");
   document.documentElement.classList.remove("club-auth-pending");document.body.style.visibility="visible";
